@@ -13,7 +13,7 @@ if preview:
 with tempfile.TemporaryDirectory() as directory:
     home = Path(directory)
     env = dict(HOME=directory, SINGLEFLIGHT_HOME=str(home / "state"), PATH="/usr/bin:/bin",
-               SF_DESKTOP_FIXTURE="1", LANG="en_US.UTF-8")
+               SF_DESKTOP_FIXTURE="1", SINGLEFLIGHT_NO_DISCOVERY="1", LANG="en_US.UTF-8")
     sf = root / "bin/singleflight"
     subprocess.run([sf, "init"], env=env, check=True, stdout=subprocess.DEVNULL)
     tool = home / "claude"

@@ -22,6 +22,7 @@ SF = Path(__file__).resolve().parents[1] / "bin/singleflight"
 def environment(home):
     return {
         "HOME": str(home), "TMPDIR": str(home), "TERM": "xterm-256color", "LANG": "en_US.UTF-8",
+        "SINGLEFLIGHT_NO_DISCOVERY": "1",
         "PATH": os.pathsep.join([str(SF.parent), str(Path(shutil.which("node") or "/usr/bin/node").parent),
                                  "/usr/bin", "/bin", "/usr/sbin"]),
         "XDG_DATA_HOME": str(home / ".local/share"), "XDG_CONFIG_HOME": str(home / ".config"),

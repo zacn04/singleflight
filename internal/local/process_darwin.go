@@ -3,6 +3,7 @@ package local
 import (
 	"errors"
 	"fmt"
+	"os"
 
 	"golang.org/x/sys/unix"
 )
@@ -21,8 +22,32 @@ func Process(pid int) (string, error) {
 	if p.Proc.P_pid == 0 || p.Proc.P_stat == 5 {
 		return "", nil
 	}
-	t := p.Proc.P_starttime
-	return fmt.Sprintf("%d.%06d", t.Sec, t.Usec), nil
+	return processStamp(p.Proc.P_starttime), nil
 }
 
-func IsTTY(fd int) bool { _, err := unix.IoctlGetTermios(fd, unix.TIOCGETA); return err == nil }
+func processStamp(t unix.Timeval) string { return fmt.Sprintf("%d.%06d", t.Sec, t.Usec) }
+
+const terminalPath = "/dev/ttys%03d"
+const terminalMode = unix.TIOCGETA
+
+func Terminals() ([]Terminal, error) {
+	procs, err := unix.SysctlKinfoProcSlice("kern.proc.uid", os.Geteuid())
+	if err != nil {
+		return nil, err
+	}
+	var found []Terminal
+	for i := range procs {
+		p, group := &procs[i].Proc, &procs[i].Eproc
+		if p.P_pid <= 1 || p.P_stat == 5 || group.Tdev < 0 ||
+			group.Pgid <= 0 || group.Pgid != group.Tpgid {
+			continue
+		}
+		tool := terminalTool(unix.ByteSliceToString(p.P_comm[:]))
+		if tool != "" && interactiveTerminal(uint64(group.Tdev)) {
+			found = append(found, Terminal{int(p.P_pid), int(group.Pgid), processStamp(p.P_starttime), tool})
+		}
+	}
+	return found, nil
+}
+
+func IsTTY(fd int) bool { _, err := unix.IoctlGetTermios(fd, terminalMode); return err == nil }

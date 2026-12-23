@@ -23,7 +23,7 @@ While visible, the app refreshes every five seconds. Elapsed time updates locall
 ## Transactions
 
 1. Open the user-owned directory without following a final symlink. Acquire `flock` with a 1.5-second timeout. Recheck the directory identity so a concurrent purge cannot swap the inode unnoticed.
-2. Validate TOML and the versioned ledger. Check a digest of the OS boot identifier. On a new boot, discard stale sessions and tickets. Reap expired leases, ended processes and completed focus periods before making any decision.
+2. Validate TOML and the versioned ledger. Check a digest of the OS boot identifier. On a new boot, discard stale sessions and tickets. Reap expired leases, ended processes and completed focus periods. Reconcile [existing terminal jobs](#discovering-existing-terminals) before status or admission.
 3. Attach a known conversation or promote its draft **before** testing capacity. Otherwise require one free total slot and one free slot of the applicable kind. Focus mode reduces the effective total to one and suppresses overrides. Decreasing a limit leaves current sessions intact.
 4. If full, deny or validate a bound override. An opaque ticket is tied to a process instance or a tab and destination. Delay is checked by Go on confirmation. Normal retries never confirm. Tickets are single-use and expire ten minutes after the delay. At most 128 pending tickets are retained. The coordinator discards browser tickets on tab departure. An override adds a normal counted session marked as extra.
 5. Serialize changes to a private temporary file in the same directory, sync it, rename it over the snapshot and sync the directory. The stable directory lock protects the entire decision. A second process sees the previous complete snapshot or its committed successor. An error after rename can leave a committed operation whose reply was lost. Check status or ideas before retrying an uncertain write.
@@ -49,6 +49,17 @@ After acquisition, `exec` replaces singleflight with the resolved binary. Stdin,
 The ledger checks the PID plus the kernel's process start stamp, using `kern.proc.pid` on macOS and field 22 of `/proc/PID/stat` on Linux. Zombies and missing processes are collected. A reused PID with a new stamp cannot inherit a slot. If process information is inaccessible, the old claim is retained conservatively, with manual release as the escape hatch.
 
 An interactive process sleeping, waiting for a response or stopped by job control still owns its slot. Detached jobs and descendants that outlive their launcher are outside this model.
+
+### Discovering existing terminals
+
+During status, statistics and admission checks, [discovery](../internal/coordinator/discovery.go) runs under the same directory lock as the decision. It includes jobs started before installation or from shells without the wrapper. The Mac window and browser host use this same path. There is no separate resident scanner. A launch outside the wrapper can start between observations.
+
+- On macOS, [sysctl](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man3/sysctl.3.html) returns kernel process records for the effective user. Linux checks same-user [procfs stat fields](https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html). The process group must own the foreground of a pseudo-terminal. A native Claude version name also needs a matching executable under `~/.local/share/claude/versions`.
+- For a recognized name, open the corresponding terminal device read-only, without acquiring a controlling terminal. Check ownership and device number, query [terminal attributes](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man3/tcgetattr.3.html) and close it. Both canonical line input and echo must be off. This heuristic avoids ordinary shell and batch jobs. There is no read of terminal text, command arguments, process environments or project files.
+- A foreground group contributes at most one discovery. A wrapper or an already-counted member takes precedence, including a launcher with a native child. Recheck the PID and start stamp before recording the job. Existing jobs can exceed a limit. The first observation starts timing without an override. Subsequent mode changes do not evict the process.
+- A terminal release first saves an exception in `released.json` under the same lock, then commits the updated session snapshot. Each file is replaced atomically. If the second write fails before rename, the original claim still counts. This keeps `state.json` readable by older helpers. A new boot, confirmed exit or changed start stamp invalidates the exception. A damaged exception file pauses discovery while preserving existing claims and launch checks.
+
+The test harness sets `SINGLEFLIGHT_NO_DISCOVERY=1` when a temporary profile should ignore real terminals. This affects the invoking process only. For all clients use `behavior.detect_running_agents` in TOML.
 
 ## Conversation checks
 

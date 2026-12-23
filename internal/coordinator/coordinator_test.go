@@ -30,6 +30,7 @@ func setup(t *testing.T, cfg string) *rig {
 	r := &rig{New(dir), time.Date(2026, 12, 20, 23, 59, 0, 0, time.UTC), "boot-a", map[int]string{41: "one", 42: "two", 43: "three"}}
 	r.now = func() time.Time { return r.at }
 	r.boot = func() (string, error) { return r.bootID, nil }
+	r.running = nil // never discover the developer's actual terminals in unit tests
 	r.process = func(pid int) (string, error) { return r.processes[pid], nil }
 	if cfg != "" {
 		r.configure(t, cfg)

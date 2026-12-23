@@ -110,7 +110,7 @@ func execute(s coordinator.Store, command string, args []string) error {
 		} else if len(args) != 0 {
 			return errors.New("usage: singleflight init [--browser NAME]")
 		}
-		return initialize(d, arg)
+		return initialize(s, arg)
 	case "sessions":
 		return configureSessions(s, args)
 	case "ui":

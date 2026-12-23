@@ -36,14 +36,14 @@ The Go race detector needs a supported C toolchain. On Linux, install Playwright
 | `go vet ./...` | Static checks |
 | `go test -race ./...` | Coordinator, time, crash recovery, privacy, file safety, host protocol and adapter classification |
 | `npm test` | TypeScript build, route semantics, OpenCode keymap fixtures, fixed extension identity and narrow permissions |
-| `make cli && python3 tests/terminal.py` | Parallel subprocess race, interactive zsh, PTYs, signals, status, utilities, synthetic hook events, privacy, ideas, stats, installation and removal |
+| `make cli && python3 tests/terminal.py` | Parallel subprocess race, interactive zsh, existing terminal discovery, PTYs, signals, status, utilities, synthetic hook events, privacy, ideas, stats, installation and removal |
 | `make browser` | Browser fixtures plus the actual Go native host and mock CLI agents |
 | `make test-ui` | Local desktop state, confirmation targets, unsaved input during a write, and coordination with a mock terminal process |
 | `make test-safari` | On macOS, build and verify the app, test its read-only event descriptors with synthetic replies, then check the actual Go ledger against mock CLI sessions |
 | `SF_EXTENDED=1 node tests/browser.mjs` | Also wait for a visible heartbeat and a browser worker idle interval after the normal build |
 | `make verify` | Standard suites excluding the longer idle interval. On macOS also exercise the real Chromium extension against a synthetic Safari client in both directions |
 
-The CLI tests point HOME, PATH and ZDOTDIR at disposable fixtures. Browser tests use a temporary HOME and profile, route page loads to local HTML, block other HTTP resources and disable DNS resolution for external sites. They never contact an AI provider for inference. Fixture screenshots go to the ignored `test-results/` folder. The tests intentionally stop only their own mock child processes. A restrictive sandbox may prevent OS process metadata reads, PTYs or a headless browser launch.
+The CLI tests point HOME, PATH and ZDOTDIR at disposable fixtures. The discovery tests use `cc` to build small echo programs on private pseudo-terminals. They check only their own process IDs, even when other agents are open. Other integration tests disable discovery in their temporary profiles. Browser tests use a temporary HOME and profile, route page loads to local HTML, block other HTTP resources and disable DNS resolution for external sites. They never contact an AI provider for inference. Fixture screenshots go to the ignored `test-results/` folder. The tests intentionally stop only their own mock child processes. A restrictive sandbox may prevent OS process metadata reads, PTYs or a headless browser launch.
 
 Tests do not establish that a provider's current production UI follows the same routes, that vendor flags have no exceptions, or that a managed installation can load an unpacked extension. The Swift fixtures never launch Safari or request Automation permission. Live Apple event replies, panel positioning, login persistence and privacy grants require a separate [manual check](safari.md#try-it-without-inference). Validate changes against official provider documentation. Use synthetic examples when reporting differences.
 

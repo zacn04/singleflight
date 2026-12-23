@@ -20,7 +20,7 @@ const withSafari = process.platform === 'darwin' && process.env.SF_WITH_SAFARI =
 const home = await mkdtemp(join(tmpdir(), withSafari ? 'sf-safari-mv3-' : 'singleflight-browser-'))
 const data = join(home, '.config/singleflight')
 const env = {
-  HOME: home, SINGLEFLIGHT_HOME: data, XDG_CONFIG_HOME: join(home, '.config'),
+  HOME: home, SINGLEFLIGHT_HOME: data, SINGLEFLIGHT_NO_DISCOVERY: '1', XDG_CONFIG_HOME: join(home, '.config'),
   PATH: '/usr/bin:/bin', LANG: 'en_US.UTF-8', TMPDIR: home
 }
 const cli = (...args) => execFileSync(bin, args, { env, encoding: 'utf8', timeout: 5000, stdio: 'pipe' })

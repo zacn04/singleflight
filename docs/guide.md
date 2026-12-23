@@ -42,6 +42,24 @@ eval "$(singleflight shell zsh)"
 
 The hook also covers `opencode2` when that executable is on your PATH at shell startup. Both names use the same `applications.opencode` setting. Existing agent aliases and functions are left alone. The hook skips pipes, redirected standard input/output and noninteractive shells. Help, version, authentication and common batch commands such as `claude -p`, `opencode run` and `codex exec` bypass admission. `singleflight run` is explicit and checks interactive *command shapes* even without a TTY. Unknown options can be ambiguous. See [adapter rules](architecture.md#terminal-adapters).
 
+### Already-open terminals
+
+Leave your agents running. On the same computer, `singleflight init`, `singleflight status`, the Mac window and new admission checks automatically look for supported interactive agents under your user account. If two are already open and your limit is one, both count. The next guarded launch or chat waits. Durations start at first detection. No agent gets restarted, signaled or sent a command.
+
+**Upgrading an existing checkout?** Run these commands in the folder you cloned.
+
+```sh
+git pull --ff-only
+make cli
+./bin/singleflight status
+```
+
+If you installed a copy of the binary, update that copy too. Check `singleflight doctor` for the path in use. Rebuild and reopen any optional Mac apps you use with `make ui` or `make safari`, replacing any copies. The apps include their own coordinator. An old window can display sessions the CLI discovered, but its Release button cannot remember an exclusion. Use the updated CLI or window to release sessions.
+
+Detection is best effort. It checks the foreground job on each pseudo-terminal, including terminals behind other windows. It can miss renamed executables, a generic `node` interpreter, restricted process information, suspended jobs and terminals outside the usual interactive input mode. A utility that takes over a terminal like an agent can look interactive. See [how matching works](architecture.md#discovering-existing-terminals). You can set `detect_running_agents = false` under `[behavior]` to stop new detection. Previously counted work stays listed until release or exit.
+
+Keep the shell integration for new launches. Only a wrapped launch can be declined **before** it starts. An existing process counts as one session. In-tool conversation checks require a fresh wrapped launch when you're ready. Each computer keeps its own count. No work laptop data is synchronized.
+
 ### Conversations inside a running tool
 
 The shell guard sees launches. For conversation changes inside an existing terminal, enable the adapters you want and start a fresh wrapped session.
@@ -114,7 +132,7 @@ On macOS 13+, run `make safari` from source or use the app in the macOS archive.
 
 The Chromium intervention covers the page without replacing its DOM, clearing the composer, or forcing a redirect. It can focus an open original tab or offer to reopen a previously admitted chat in a **new** tab. When the active session is in a terminal, switch to it yourself. The extension has no OS window-control access. Safari uses a separate, dismissible panel. Return to the original Safari tab manually.
 
-**This is voluntary friction.** A page can run before a check finishes. Route changes, links and draft promotion are heuristics. The site itself can replace a draft during navigation. Unwrapped binaries, scripts, unsupported routes and unconnected clients remain outside the limit. singleflight does not inspect requests or model activity, prevent API calls, or stop an agent's own background tasks.
+**This is voluntary friction.** A page can run before a check finishes. Route changes, links and draft promotion are heuristics. The site itself can replace a draft during navigation. An unwrapped launch can start before the next discovery check. Scripts, unsupported routes and unconnected clients can bypass the limit. singleflight does not inspect requests or model activity, prevent API calls, or stop an agent's own background tasks.
 
 ## Commands
 
@@ -148,7 +166,7 @@ singleflight uninstall --purge      # Also delete known local data
 
 Use the ID from `status` or `ideas`. A denied terminal launch exits with code **75** and writes the intervention to stderr. The agent takes over the launcher's PID on admission, so its exit status and terminal signals pass through. A command that cannot be executed returns 126 or 127.
 
-The extension menu can release **this tab's** claims. `release ID` releases the whole counted session, including duplicate holders. Releasing never signals a process. A fresh navigation can request a new slot. A CLI already running outside the limit is not retroactively registered.
+The extension menu can release **this tab's** claims. `release ID` releases the whole counted session, including duplicate holders. Releasing never signals a process. A fresh navigation can request a new slot. Terminal discovery skips a released process until it exits. Any separately counted conversations in that same process retain their own slots.
 
 ## Configuration
 
@@ -173,6 +191,7 @@ The default directory is `~/.config/singleflight` (0700). Files are 0600. You ca
 | --- | --- |
 | `config.toml` | User settings |
 | `state.json` | Active process stamps, opaque conversation identifiers, focus and disable state, short-lived override tickets and optional usage events |
+| `released.json` | Boot digest and PID/start stamps of explicitly released terminal jobs, pruned at the next discovery check after exit |
 | `ideas.json` | Explicitly saved one-line ideas, creation times and completion flags |
 | `hosts.json` | Which browser manifests and directories were created and where the binary lives |
 | `integrations.json` | Paths, file checksums and installation receipts for enabled conversation adapters |
@@ -191,6 +210,7 @@ A blocked retry on the same pending ticket counts once. Durations are estimates,
 
 ## Recovery
 
+- **An open terminal is missing.** Check `singleflight doctor`, the enabled applications, and `[behavior]`. Return the agent to its interactive prompt and run `singleflight status` in another terminal. If OS metadata is unavailable, use the shell integration for subsequent launches and respect any system restrictions. If `released.json` is damaged, preserve it before moving it aside. Discovery pauses while it is unreadable. Removing it lets previously released agents count again.
 - **Browser offline**. The intervention gives way to a dismissible notice. Keep the tab and draft open. Check `singleflight doctor`, the extension ID and the binary's location. Re-register the correct browser if needed, then click **Retry**. Existing leases can remain until release or expiry.
 - **Stale slot**. Inspect `singleflight status`. Use `singleflight release ID` if a browser crashed, an application detached, or a process can no longer be identified. This only changes accounting.
 - **Terminal unavailable**. A coordinator error prevents that wrapped launch. In an emergency, invoke the executable directly, for example `command claude` in zsh. Existing sessions are independent of the coordinator.

@@ -29,7 +29,9 @@ singleflight init
 eval "$(singleflight shell zsh)"
 ```
 
-Use `claude`, `opencode`, or `codex` as usual. A waiting agent holds its slot until you exit or release it. The shell integration lasts for this terminal. [Set it up for future shells](docs/guide.md#terminal) or run a single tool with `singleflight run -- claude`.
+Use `claude`, `opencode`, or `codex` as usual. [Already have a terminal agent open?](docs/guide.md#already-open-terminals) Run `singleflight status` to see what it picked up. A waiting agent keeps its slot until you exit or release it.
+
+The shell integration lasts for this terminal. [Set it up for future shells](docs/guide.md#terminal) or run a single tool with `singleflight run -- claude`.
 
 ```sh
 singleflight status
@@ -60,7 +62,7 @@ The [optional window](docs/guide.md#mac-window) requires macOS 13+ and Apple Com
 
 | Where you work | What singleflight checks |
 | --- | --- |
-| [Claude Code, OpenCode and Codex CLI](docs/guide.md#terminal) | Interactive launches, including `opencode2`. Batch commands and direct API requests stay outside the limit. |
+| [Claude Code, OpenCode and Codex CLI](docs/guide.md#terminal) | Interactive launches, including `opencode2`, and recognizable sessions already running on this computer. Batch commands and direct API requests stay outside the launch guard. |
 | [Inside a running agent](docs/guide.md#conversations-inside-a-running-tool) | Optional OpenCode commands and Claude Code or Codex hooks. A tool can create an empty thread before a hook can reject the next prompt. |
 | [Chrome and Chromium](docs/guide.md#chromium) | ChatGPT conversations across tabs, refreshes and in-page navigation. Claude.ai and Gemini support is experimental. |
 | [Safari](docs/safari.md) | A separate menu bar helper checks the front tab and shows a reminder. It requires macOS Automation access. |

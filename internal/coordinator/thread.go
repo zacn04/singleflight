@@ -41,7 +41,7 @@ func (s Store) Thread(app App, launch, id string) (v View, err error) {
 	}
 	key := threadKey(launch, id)
 	dest, draft := key[:12], threadKey(launch, "")[:12]
-	err = s.update(func(t *transaction) error {
+	err = s.check(func(t *transaction) error {
 		v.State = "released"
 		anchor, vacant := -1, -1
 		for i, a := range t.Sessions {
@@ -93,7 +93,7 @@ func (s Store) OverrideThread(code string) (v View, err error) {
 	if len(code) != 12 {
 		return View{}, missing
 	}
-	err = s.update(func(t *transaction) error {
+	err = s.check(func(t *transaction) error {
 		var found *pending
 		for i, p := range t.Pending {
 			if strings.HasPrefix(p.Owner, threadOwner) && validToken(p.Token) && strings.HasPrefix(p.Token, code) {

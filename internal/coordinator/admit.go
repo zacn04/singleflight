@@ -41,6 +41,7 @@ type View struct {
 	Wait      int64  `json:"wait_seconds,omitempty"`
 	Analytics bool   `json:"analytics"`
 	Launch    string `json:"-"` // local handoff to an opt-in interactive tool
+	Discovery string `json:"-"` // local diagnostics only
 }
 
 func (t *transaction) view(app App) View {
@@ -49,6 +50,7 @@ func (t *transaction) view(app App) View {
 		total = 1
 	}
 	v := View{State: "ready", Total: total, Available: max(0, total-len(t.Sessions)), Sessions: []Item{}, Analytics: t.config.Privacy.Analytics}
+	v.Discovery = t.discovery
 	if t.Disabled {
 		v.State = "disabled"
 	}
@@ -78,7 +80,7 @@ func (t *transaction) view(app App) View {
 }
 
 func (s Store) Status() (v View, err error) {
-	err = s.update(func(t *transaction) error { v = t.view(""); return nil })
+	err = s.check(func(t *transaction) error { v = t.view(""); return nil })
 	return
 }
 
@@ -110,7 +112,7 @@ func (s Store) Acquire(r Request) (v View, err error) {
 	if !r.valid() {
 		return View{}, errors.New("invalid session request")
 	}
-	err = s.update(func(t *transaction) error {
+	err = s.check(func(t *transaction) error {
 		if t.Disabled || !t.config.Enabled(r.App) {
 			v.State = "disabled"
 			return nil
@@ -161,13 +163,17 @@ func (t *transaction) forgetAttempt(binding string) {
 
 func (t *transaction) start(a session, binding string) View {
 	t.forgetAttempt(binding)
+	t.count(a)
+	return t.admitted(a)
+}
+
+func (t *transaction) count(a session) {
 	a.Since, a.Measured = t.now, t.config.Privacy.Analytics
 	t.Sessions = append(t.Sessions, a)
 	t.record("start", t.now, 0)
 	if a.Extra {
 		t.record("override", t.now, 0)
 	}
-	return t.admitted(a)
 }
 
 func (t *transaction) admitted(a session) View {

@@ -269,7 +269,7 @@ func Uninstall(d local.Dir, purge bool) error {
 			if !d.Standard() {
 				names = append(names, local.CustomMarker)
 			}
-			names = append(names, "state.json", "ideas.json", "config.toml")
+			names = append(names, "state.json", "ideas.json", "config.toml", coordinator.ReleasedFile)
 		}
 		for _, name := range names {
 			file := d.Path(name)

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"time"
 
@@ -58,9 +59,16 @@ type Store struct {
 	now     func() time.Time
 	boot    func() (string, error)
 	process func(int) (string, error)
+	running func() ([]local.Terminal, error)
 }
 
-func New(d local.Dir) Store { return Store{d, time.Now, local.Boot, local.Process} }
+func New(d local.Dir) Store {
+	s := Store{Dir: d, now: time.Now, boot: local.Boot, process: local.Process}
+	if os.Getenv("SINGLEFLIGHT_NO_DISCOVERY") != "1" {
+		s.running = local.Terminals
+	}
+	return s
+}
 
 func token(n int) string {
 	b := make([]byte, n)
@@ -70,8 +78,9 @@ func token(n int) string {
 
 type transaction struct {
 	*ledger
-	config Config
-	now    int64
+	config    Config
+	now       int64
+	discovery string
 }
 
 // Refuse rather than rewriting a newer or malformed data format and
@@ -134,7 +143,7 @@ func (s Store) update(fn func(*transaction) error) error {
 		} else if !strictJSON(raw, &data) || !data.valid() {
 			return errors.New("cannot read state.json, preserve it and see recovery in the README")
 		}
-		t := &transaction{&data, config, s.now().UnixMilli()}
+		t := &transaction{ledger: &data, config: config, now: s.now().UnixMilli()}
 		if data.Boot != boot {
 			// A prior boot cannot own a live browser or process. Do not invent
 			// durations for sessions whose end we missed.
@@ -203,6 +212,12 @@ func (t *transaction) sweep(process func(int) (string, error)) {
 	}
 }
 
+// Reap lets the optional exit observer finish accounting without looking
+// for unrelated work or importing a process into an isolated profile.
+func (s Store) Reap() error {
+	return s.update(func(*transaction) error { return nil })
+}
+
 func (t *transaction) end(i int, at int64) {
 	a := t.Sessions[i]
 	t.Sessions = slices.Delete(t.Sessions, i, i+1)
@@ -260,6 +275,13 @@ func (s Store) Release(id string) error {
 	return s.update(func(t *transaction) error {
 		for i, a := range t.Sessions {
 			if a.ID == id {
+				// Remember the process before freeing its final slot. A later
+				// discovery pass must respect a deliberate release.
+				if a.PID != 0 && t.config.Behavior.Detect && s.running != nil {
+					if _, err := s.releases(t.Boot, &a); err != nil {
+						return err
+					}
+				}
 				t.end(i, t.now)
 				return nil
 			}

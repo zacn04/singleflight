@@ -54,7 +54,7 @@ type Report struct {
 }
 
 func (s Store) Stats(clear bool) (result Report, err error) {
-	err = s.update(func(t *transaction) error {
+	err = s.check(func(t *transaction) error {
 		if clear {
 			t.Events = nil
 			t.MeasuredFocus = false

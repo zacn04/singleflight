@@ -38,7 +38,8 @@ def ready(process, expected):
 with TemporaryDirectory(prefix='sf-safari-') as d:
     home = Path(d)
     data = home / 'state'
-    env = dict(HOME=d, PATH='/usr/bin:/bin', SF_FIXTURE='1', TMPDIR=d, SINGLEFLIGHT_HOME=str(data))
+    env = dict(HOME=d, PATH='/usr/bin:/bin', SF_FIXTURE='1', TMPDIR=d, SINGLEFLIGHT_HOME=str(data),
+               SINGLEFLIGHT_NO_DISCOVERY="1")
     run(TESTS, 'unavailable')
     assert not data.exists()
     run(CLI, 'init')

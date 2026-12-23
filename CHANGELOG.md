@@ -2,8 +2,8 @@
 
 ## 0.1.0 · Unreleased
 
+- Detect existing foreground Claude Code, Codex CLI and OpenCode terminal sessions on macOS and Linux. Respect explicit releases until the process exits. Disable automatic detection with `behavior.detect_running_agents = false`.
 - Add an optional native Mac window for session status, focus mode, slot release and parked ideas. Open it with `singleflight ui`.
-
 - Share a per-user session limit across Claude Code, OpenCode, Codex CLI and a Manifest V3 extension.
 - Recognize the optional `opencode2` executable as another entry point to OpenCode.
 - Add optional checks inside OpenCode, Claude Code and Codex CLI. Count distinct conversations, preserve the first slot across resumes, and allow a timed, one-use `singleflight override CODE`. Direct API calls remain unaffected.

@@ -221,8 +221,7 @@ func observe(s coordinator.Store, args []string) {
 			return
 		}
 		if stamp != args[2] {
-			// Status reaps only processes confirmed dead under the transaction lock.
-			_, _ = s.Status()
+			_ = s.Reap()
 			return
 		}
 		time.Sleep(time.Second)

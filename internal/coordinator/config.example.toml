@@ -5,6 +5,8 @@ coding_agents = 1
 browser_chats = 1
 
 [behavior]
+# Look for already-running, foreground agent UIs on your own terminals.
+detect_running_agents = true
 override_delay_seconds = 60
 allow_override = true
 # Browser leases only. Live terminal processes never time out.

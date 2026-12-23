@@ -20,6 +20,7 @@ type Config struct {
 		Chats  int `toml:"browser_chats"`
 	} `toml:"limits"`
 	Behavior struct {
+		Detect   bool `toml:"detect_running_agents"`
 		Delay    int  `toml:"override_delay_seconds"`
 		Override bool `toml:"allow_override"`
 		Idle     int  `toml:"idle_timeout_minutes"`

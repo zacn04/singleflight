@@ -12,7 +12,8 @@ import (
 	"singleflight/internal/local"
 )
 
-func initialize(d local.Dir, browser string) error {
+func initialize(s coordinator.Store, browser string) error {
+	d := s.Dir
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -25,6 +26,18 @@ func initialize(d local.Dir, browser string) error {
 		p, _ := install.Path(browser)
 		fmt.Println("Native host    ", p)
 		fmt.Println("Load dist/extension as an unpacked extension in your browser.")
+	}
+	v, err := s.Status()
+	if err != nil {
+		return err
+	}
+	if v.Discovery == "on" {
+		fmt.Println("Open terminals   Automatic detection on.")
+	} else if v.Discovery != "off" {
+		fmt.Println("Open terminals   Discovery unavailable. Run singleflight doctor.")
+	}
+	if len(v.Sessions) > 0 {
+		fmt.Printf("Already active   %d · see singleflight status\n", len(v.Sessions))
 	}
 	fmt.Println(`Optional for this zsh session: eval "$(singleflight shell zsh)"`)
 	return nil
@@ -41,6 +54,9 @@ func printStatus(s coordinator.Store, format string) error {
 	if v.State == "disabled" {
 		fmt.Println("singleflight is disabled. Run singleflight enable to resume.")
 		return nil
+	}
+	if v.Discovery != "on" && v.Discovery != "off" {
+		fmt.Fprintln(os.Stderr, "singleflight: could not check already-open terminals. Run singleflight doctor.")
 	}
 	fmt.Printf("%d/%d slots available\n", v.Available, v.Total)
 	if v.Focus > 0 {
@@ -124,6 +140,10 @@ func doctor(s coordinator.Store) error {
 		return errors.New("cannot identify process start time")
 	}
 	fmt.Printf("Coordinator     %s · %d active\n", v.State, len(v.Sessions))
+	fmt.Printf("Open terminals  %s\n", v.Discovery)
+	if v.Discovery != "on" && v.Discovery != "off" {
+		fmt.Println("Automatic discovery is unavailable. Wrapped launches still work.")
+	}
 	paths, err := install.Inspect(d, exe)
 	if err != nil {
 		return err

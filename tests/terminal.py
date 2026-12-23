@@ -46,7 +46,7 @@ class Terminal(unittest.TestCase):
             exe = tools / name
             exe.write_text(MOCK)
             exe.chmod(0o700)
-        self.env = dict(HOME=str(self.home), ZDOTDIR=str(self.home),
+        self.env = dict(HOME=str(self.home), ZDOTDIR=str(self.home), SINGLEFLIGHT_NO_DISCOVERY="1",
                         PATH=os.pathsep.join(map(str, [tools, BINARY.parent,
                             Path(sys.executable).parent, "/usr/bin", "/bin"])),
                         FIXTURE="preserve me", TERM="dumb", LC_ALL="C")
@@ -98,10 +98,108 @@ class Terminal(unittest.TestCase):
             ready = select.select([fd], [], [], max(0, deadline - time.monotonic()))[0]
             self.assertTrue(ready, data)
             try:
-                data += os.read(fd, 8192)
+                chunk = os.read(fd, 8192)
+                if not chunk:
+                    self.fail(f"terminal EOF before {marker!r}: {data!r}")
+                data += chunk
             except OSError:
                 self.fail(f"terminal closed before {marker!r}: {data!r}")
         return data.decode()
+
+    def already_open(self, name, raw=True):
+        # Use a harmless real executable with the requested kernel name.
+        # Give it a private foreground tty before starting singleflight.
+        tool = self.home / name
+        tool.parent.mkdir(parents=True, exist_ok=True)
+        mock = """
+#include <sys/ioctl.h>
+#include <termios.h>
+#include <unistd.h>
+int main(int argc, char **argv) {
+    struct termios t;
+    if (ioctl(0, TIOCSCTTY, 0) || tcgetattr(0, &t)) return 2;
+    if (argv[1][0] == 'r') cfmakeraw(&t);
+    if (tcsetattr(0, TCSANOW, &t)) return 3;
+    write(1, "start", 5);
+    char c;
+    while (read(0, &c, 1) == 1) write(1, &c, 1);
+    return 0;
+}
+"""
+        subprocess.run(["cc", "-x", "c", "-", "-o", tool], input=mock, text=True, check=True, timeout=30)
+        master, slave = pty.openpty()
+        self.addCleanup(os.close, master)
+        try:
+            proc = subprocess.Popen([tool, "raw" if raw else "line", "PRIVATE_ARG"],
+                                    stdin=slave, stdout=slave, stderr=slave, start_new_session=True, **self.kwargs)
+        finally:
+            os.close(slave)
+        self.addCleanup(self.finish, proc)
+        self.until(master, b"start")
+        os.write(master, b"PRIVATE_TEST_DRAFT\n")
+        self.until(master, b"PRIVATE_TEST_DRAFT")
+        return proc, master
+
+    def test_discover_existing_terminal_jobs(self):
+        del self.env["SINGLEFLIGHT_NO_DISCOVERY"]
+        # Keep this test independent of any other jobs on a contributor's machine.
+        first, fd = self.already_open(".local/share/claude/versions/9.8.765")
+        second, _ = self.already_open("opencode.exe")
+        batch, _ = self.already_open("codex", raw=False)
+        unrelated, _ = self.already_open("editor")
+        self.cli("init")
+
+        def claims():
+            ledger = json.loads((self.state / "state.json").read_text())
+            return {a["pid"]: a["id"] for a in ledger.get("sessions", [])
+                    if a.get("pid") in {first.pid, second.pid, batch.pid, unrelated.pid}}
+
+        by_pid = claims()
+        self.assertEqual(set(by_pid), {first.pid, second.pid})
+        self.assertIn("Open terminals  on", self.cli("doctor").stdout)
+        self.cli("run", "--", "codex", code=75)
+        self.cli("run", "--", "codex", "exec", "batch")
+        self.assertEqual(by_pid, claims())
+        self.cli("release", by_pid[first.pid])
+        self.assertEqual(self.status()["available"], 0)
+        self.assertEqual(claims(), {second.pid: by_pid[second.pid]})
+        os.write(fd, b"still interactive\n")
+        self.until(fd, b"still interactive")
+        second.kill()
+        second.wait(timeout=4)
+        self.status()
+        self.assertEqual(claims(), {})
+        for f in self.state.iterdir():
+            self.assertEqual(stat.S_IMODE(f.stat().st_mode), 0o600)
+            self.assertNotIn(b"PRIVATE_TEST_DRAFT", f.read_bytes())
+            self.assertNotIn(b"PRIVATE_ARG", f.read_bytes())
+            self.assertNotIn(b"9.8.765", f.read_bytes())
+        self.cli("uninstall", "--purge")
+        self.assertFalse(self.state.exists())
+        self.assertIsNone(first.poll())
+        self.assertIsNone(batch.poll())
+        self.assertIsNone(unrelated.poll())
+
+    def test_browser_discovers_agent_without_prior_status(self):
+        del self.env["SINGLEFLIGHT_NO_DISCOVERY"]
+        self.cli("init")
+        proc, _ = self.already_open("codex")
+        manifest = json.loads((ROOT / "extension/manifest.json").read_text())
+        digest = hashlib.sha256(base64.b64decode(manifest["key"])).hexdigest()
+        ident = "".join(chr(97 + int(ch, 16)) for ch in digest[:32])
+        payload = json.dumps(dict(op="acquire", app="chatgpt",
+                                  owner="a" * 32, key="c" + "b" * 32)).encode()
+        raw = subprocess.check_output([BINARY, "chrome-extension://" + ident + "/"],
+                                      input=struct.pack("=I", len(payload)) + payload, timeout=5, **self.kwargs)
+        reply = json.loads(raw[4:])
+        self.assertEqual(reply["state"], "blocked")
+        ledger = json.loads((self.state / "state.json").read_text())
+        owned = {a["id"] for a in ledger["sessions"] if a.get("pid") == proc.pid}
+        self.assertEqual(len(owned), 1)
+        self.assertTrue(owned.issubset({a["id"] for a in reply["sessions"]}))
+        self.assertNotIn(b'"pid"', raw)
+        self.assertNotIn(b"PRIVATE_TEST_DRAFT", raw)
+        self.assertIsNone(proc.poll())
 
     def test_independent_processes_race(self):
         with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
