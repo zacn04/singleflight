@@ -38,7 +38,7 @@ func openDesktop(d local.Dir) error {
 		if err != nil || !file.Mode().IsRegular() || file.Mode().Perm()&0111 == 0 {
 			continue
 		}
-		args := []string{"--env", "SINGLEFLIGHT_HOME=" + string(d)}
+		args := []string{"--env", "SINGLEFLIGHT_HOME=" + string(d), "--env", "SINGLEFLIGHT_CLI=" + exe}
 		if !d.Standard() {
 			args = append(args, "-n")
 		}

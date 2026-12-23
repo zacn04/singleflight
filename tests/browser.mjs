@@ -308,12 +308,14 @@ try {
   console.log('ok · application toggle and rapid route changes')
   await chat.goto('https://example.invalid/done')
   await until(() => sessions().length === 0, 'leave site')
-  if (withSafari) {
-    const fixture = join(root, 'bin/safari/tests')
-    const fixtureEnv = { ...env, SF_FIXTURE: '1' }
-    const safari = spawn(fixture, ['hold'], { env: fixtureEnv, stdio: 'pipe' })
+  for (const client of withSafari ? ['Safari', 'Guard'] : []) {
+    const desktop = client === 'Guard'
+    const fixture = join(root, desktop ? 'bin/guard/tests' : 'bin/safari/tests')
+    const fixtureEnv = { ...env, [desktop ? 'SF_GUARD_FIXTURE' : 'SF_FIXTURE']: '1' }
+    if (desktop) cli('activity', 'on')
+    const helper = spawn(fixture, ['hold'], { env: fixtureEnv, stdio: 'pipe' })
     try {
-      const [result] = await once(safari.stdout, 'data', { signal: AbortSignal.timeout(6000) })
+      const [result] = await once(helper.stdout, 'data', { signal: AbortSignal.timeout(6000) })
       assert.equal(result.toString().trim(), 'allowed')
       const id = sessions()[0].id
       // The focus dialog correctly makes the underlying page inert. Create
@@ -325,21 +327,35 @@ try {
       assert.equal(await chat.getByLabel('Draft').inputValue(), 'PRIVATE_UNSENT_DRAFT')
       assert.equal(sessions()[0].id, id)
       assert.equal(sessions().length, 1)
+      if (desktop) {
+        const [attempt] = JSON.parse(cli('activity', '--json'))
+        assert.equal(attempt.action, 'chat')
+        assert.equal(attempt.active, 'OpenCode for Mac')
+        assert.equal(attempt.target, 'ChatGPT')
+      }
       await assertPrivate(worker)
     } finally {
-      const exit = once(safari, 'exit', { signal: AbortSignal.timeout(6000) })
-      safari.stdin.end('\n')
+      const exit = once(helper, 'exit', { signal: AbortSignal.timeout(6000) })
+      helper.stdin.end('\n')
       assert.equal((await exit)[0], 0)
     }
     await activate(chat, 'Check again')
-    await until(() => sessions().length === 1, 'Chrome acquires after Safari leaves')
+    await until(() => sessions().length === 1, 'Chrome acquires after ' + client + ' leaves')
     await unblocked(chat)
     assert.equal(await chat.getByLabel('Draft').inputValue(), 'PRIVATE_UNSENT_DRAFT')
     execFileSync(fixture, ['blocked'], { env: fixtureEnv, timeout: 6000 })
     assert.equal(sessions().length, 1)
+    if (desktop) {
+      const [attempt] = JSON.parse(cli('activity', '--json'))
+      assert.equal(attempt.action, 'window')
+      assert.equal(attempt.active, 'ChatGPT')
+      assert.equal(attempt.target, 'Claude for Mac')
+      await assertPrivate(worker)
+      cli('activity', 'off')
+    }
     await chat.goto('https://example.invalid/done')
-    await until(() => sessions().length === 0, 'Chrome and Safari released')
-    console.log('ok · live Chromium ↔ Safari fixture with the same local coordinator')
+    await until(() => sessions().length === 0, 'Chrome and ' + client + ' released')
+    console.log('ok · live Chromium ↔ ' + client + ' fixture with the same local coordinator')
   }
   cli('uninstall')
   await chat.goto(base + '/c/new-thread-secret')

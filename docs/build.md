@@ -1,6 +1,6 @@
 # Build, verify and package
 
-The runtime is one Go executable plus an optional unpacked extension, a local Mac window and a Safari companion. Building uses Go, Make, Node.js and npm. Integration tests also use Python 3.10+, zsh and Playwright's Chromium. macOS is the primary platform. The Linux implementation uses procfs. Windows is unsupported.
+The runtime is one Go executable plus an optional unpacked extension, a local Mac window, a desktop guard and a Safari companion. Building uses Go, Make, Node.js and npm. Integration tests also use Python 3.10+, zsh and Playwright's Chromium. macOS is the primary platform. The Linux implementation uses procfs. Windows is unsupported.
 
 ## Build from a clean checkout
 
@@ -18,7 +18,7 @@ make all
 
 `make cli` builds just `bin/singleflight`. `make extension` compiles TypeScript in strict mode and assembles local scripts, static CSS and extension pages in `dist/extension`. No bundler or third-party runtime JavaScript is included. The manifest contains a public key to keep the unpacked extension ID stable.
 
-On macOS, `make ui` builds `dist/singleflight.app`. Separately, `make safari` builds `dist/singleflight for Safari.app`. Both use Apple Command Line Tools, Swift, cgo and the macOS SDK. Both target macOS 13 and later, link the Go coordinator directly and use a local ad hoc signature. Building does not launch apps, request access or register anything. See the [Mac window](guide.md#mac-window) and [Safari installation](safari.md) guides.
+On macOS, `make ui` builds `bin/singleflight`, `dist/singleflight.app`, `dist/singleflight Guard.app` and `dist/singleflight for Safari.app`. If the project's TypeScript compiler is installed it also prepares the extension folder. `make guard` and `make safari` build individual helpers. The apps use Apple Command Line Tools, Swift, cgo and the macOS SDK. All three target macOS 13 and later, link the Go coordinator directly and use a local ad hoc signature. Building does not launch apps, request access or register anything. See the [Mac window](guide.md#mac-window), [desktop guard](desktop.md) and [Safari installation](safari.md) guides.
 
 For normal use follow [installation](guide.md#install). Tests never require activating the shell hook in your own shell or installing a browser host on your real profile.
 
@@ -38,14 +38,15 @@ The Go race detector needs a supported C toolchain. On Linux, install Playwright
 | `npm test` | TypeScript build, route semantics, OpenCode keymap fixtures, fixed extension identity and narrow permissions |
 | `make cli && python3 tests/terminal.py` | Parallel subprocess race, interactive zsh, existing terminal discovery, PTYs, signals, status, utilities, synthetic hook events, privacy, ideas, stats, installation and removal |
 | `make browser` | Browser fixtures plus the actual Go native host and mock CLI agents |
-| `make test-ui` | Local desktop state, confirmation targets, unsaved input during a write, and coordination with a mock terminal process |
+| `make test-ui` | Local desktop state, unsaved input, Activity consent and clearing, Chrome-family host setup and removal in a temporary home |
+| `make test-guard` | Synthetic windows, selected tabs, control and shortcut filters, overrides, observer exit, privacy, cleanup and mock CLI interaction |
 | `make test-safari` | On macOS, build and verify the app, test its read-only event descriptors with synthetic replies, then check the actual Go ledger against mock CLI sessions |
 | `SF_EXTENDED=1 node tests/browser.mjs` | Also wait for a visible heartbeat and a browser worker idle interval after the normal build |
-| `make verify` | Standard suites excluding the longer idle interval. On macOS also exercise the real Chromium extension against a synthetic Safari client in both directions |
+| `make verify` | Standard suites excluding the longer idle interval. On macOS the real Chromium extension also coordinates with synthetic Safari and desktop guard clients in both directions |
 
 The CLI tests point HOME, PATH and ZDOTDIR at disposable fixtures. The discovery tests use `cc` to build small echo programs on private pseudo-terminals. They check only their own process IDs, even when other agents are open. Other integration tests disable discovery in their temporary profiles. Browser tests use a temporary HOME and profile, route page loads to local HTML, block other HTTP resources and disable DNS resolution for external sites. They never contact an AI provider for inference. Fixture screenshots go to the ignored `test-results/` folder. The tests intentionally stop only their own mock child processes. A restrictive sandbox may prevent OS process metadata reads, PTYs or a headless browser launch.
 
-Tests do not establish that a provider's current production UI follows the same routes, that vendor flags have no exceptions, or that a managed installation can load an unpacked extension. The Swift fixtures never launch Safari or request Automation permission. Live Apple event replies, panel positioning, login persistence and privacy grants require a separate [manual check](safari.md#try-it-without-inference). Validate changes against official provider documentation. Use synthetic examples when reporting differences.
+Tests do not establish that a provider's current production UI follows the same routes, that vendor flags have no exceptions, or that a managed installation can load an unpacked extension. The Swift fixtures never launch target apps or request Automation or Accessibility. Live Apple event replies, event taps, accessible tab roles, panel positioning, login persistence and privacy grants need separate [Safari](safari.md#try-it-without-inference) and [desktop](desktop.md#check-coverage-without-sending-a-prompt) checks. Validate changes against official provider documentation. Use synthetic examples when reporting differences.
 
 ### Optional installed-tool compatibility tests
 
@@ -70,7 +71,7 @@ shasum -a 256 -c SHA256SUMS
 
 The target builds once, extracts the source archive to a temporary directory and rebuilds offline with a fresh Go build cache. It compares both archive hashes. Keep the npm and Go module download caches populated from the initial install. `make package` performs a single pass. It emits `singleflight-VERSION-source.zip`, `singleflight-VERSION-OS-ARCH.zip` and `SHA256SUMS`. Each archive has one parent directory. The source archive excludes installed packages, browser profiles, test output and binaries. The platform archive includes `bin/singleflight`, `dist/extension`, the example config, notices and documentation.
 
-Use the same Go toolchain, target architecture and GOAMD64/GOARM64 level for byte comparison. Keep GOFLAGS, instrumentation, build tags and custom compiler flags unset. The CLI uses `CGO_ENABLED=0`, `-trimpath`, `-buildvcs=false`, stripped debug information and an empty linker build ID. The macOS archive also includes the two apps built with cgo, Swift and timestamp-free ad hoc signatures. Use matching Apple toolchains and SDKs to compare it. The reference Mac used Swift 6.3.3, macOS SDK 26.5 and an arm64 target.
+Use the same Go toolchain, target architecture and GOAMD64/GOARM64 level for byte comparison. Keep GOFLAGS, instrumentation, build tags and custom compiler flags unset. The CLI uses `CGO_ENABLED=0`, `-trimpath`, `-buildvcs=false`, stripped debug information and an empty linker build ID. The macOS archive also includes the three apps built with cgo, Swift and timestamp-free ad hoc signatures. Use matching Apple toolchains and SDKs to compare it. The reference Mac used Swift 6.3.3, macOS SDK 26.5 and an arm64 target.
 
 Archives use sorted paths, fixed timestamps and modes, and uncompressed entries. Verify in a separate directory by extracting the source archive, installing the locked dependencies and running `make package` again. Compare the resulting checksums with a trusted copy. Identical local checksums alone do not authenticate a download.
 

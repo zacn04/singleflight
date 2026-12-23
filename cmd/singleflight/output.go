@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"singleflight/internal/coordinator"
 	"singleflight/internal/install"
@@ -120,6 +121,51 @@ func printStats(s coordinator.Store, format string) error {
 		if len(r.Daily) > 0 {
 			fmt.Println("Use --json or --csv for daily and weekly totals (UTC).")
 		}
+	}
+	return nil
+}
+
+func printActivity(s coordinator.Store, option string) error {
+	mode, limit := option, 20
+	if option == "--json" || option == "--csv" {
+		mode, limit = "", 0
+	}
+	r, err := s.Activity(mode, limit)
+	if err != nil {
+		return err
+	}
+	switch option {
+	case "--json":
+		if r.Actions == nil {
+			r.Actions = []coordinator.Action{}
+		}
+		return json.NewEncoder(os.Stdout).Encode(r.Actions)
+	case "--csv":
+		return r.ActionCSV(os.Stdout)
+	}
+	switch {
+	case r.Detailed:
+		fmt.Println("Local Activity on. Saving app and action labels on this device.")
+	case r.Enabled:
+		fmt.Println("Summaries only. No new app or action labels are saved.")
+	default:
+		fmt.Println("Local analytics off. Use singleflight activity on to record app and action labels.")
+	}
+	if option == "" && len(r.Actions) > 0 {
+		fmt.Println("Recent saved activity")
+		for _, a := range r.Actions {
+			line := a.Label()
+			if a.Target != "" {
+				line += " · " + a.Target
+			}
+			if a.Active != "" {
+				line += "  (during " + a.Active + ")"
+			}
+			fmt.Printf("%s  %s\n", time.UnixMilli(a.At).Local().Format("Jan 02 15:04"), line)
+		}
+	}
+	if len(r.Daily) > 0 {
+		fmt.Println("Use singleflight stats --clear to erase saved history.")
 	}
 	return nil
 }

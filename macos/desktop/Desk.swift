@@ -7,6 +7,7 @@ struct DeskSession: Decodable, Equatable, Identifiable {
     let browser: Bool
     let seconds: Int
     let override: Bool?
+    var desktop: Bool?
 }
 
 struct DeskIdea: Decodable, Equatable, Identifiable {
@@ -26,6 +27,7 @@ struct DeskStatus: Decodable {
 struct Snapshot: Decodable {
     var status: DeskStatus?
     var ideas: [DeskIdea]?
+    var activity: DeskActivity?
     var applied = false
     var notice = ""
 

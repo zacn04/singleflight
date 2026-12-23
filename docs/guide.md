@@ -1,6 +1,6 @@
 # Using singleflight
 
-[Quick start](../README.md) · [Terminal](#terminal) · [Mac window](#mac-window) · [Chromium](#chromium) · [Safari](#safari) · [Commands](#commands) · [Configuration](#configuration) · [Recovery](#recovery) · [Uninstall](#uninstall)
+[Quick start](../README.md) · [Terminal](#terminal) · [Mac window](#mac-window) · [Desktop guard](desktop.md) · [Chromium](#chromium) · [Safari](#safari) · [Activity](#optional-local-usage) · [Commands](#commands) · [Configuration](#configuration) · [Recovery](#recovery) · [Uninstall](#uninstall)
 
 ## Install
 
@@ -96,14 +96,32 @@ You can also double-click **dist/singleflight.app** in Finder or copy it to **~/
 
 - **⌘N** puts the cursor in the idea field. Return saves one line locally. The circle marks an idea complete. Expand **Completed** to reopen it. The trash button asks before deletion.
 - **Focus mode** offers 25, 60 or 90 minutes. Select the countdown to end it early. **Release** stops counting a session after confirmation and leaves the application running.
+- **Browser extensions** prepares the [Chromium host](#chromium) or opens the [Safari helper](safari.md). **Mac apps** opens the separate [desktop guard](desktop.md) for OpenCode, Claude and ChatGPT. Building the helpers grants no permissions.
+- **Activity** opens [local usage and privacy settings](#optional-local-usage). Simply viewing this sheet leaves recording off.
 - The window checks for changes every five seconds while visible. **⌘R** refreshes immediately. An unsuccessful save preserves the draft. A first launch without an existing config asks you to run `singleflight init`.
 - The app has no login agent or network listener. Launch from the CLI to pass a custom `SINGLEFLIGHT_HOME`. Opening it in Finder uses the GUI environment.
 
+### Updating the Mac apps
+
+In your local clone, save any unsaved idea and quit the old singleflight window and menu bar helpers. Leave your agents and conversations open. To update the CLI, window, guard, Safari helper and browser files together, run the following commands.
+
+```sh
+git pull --ff-only
+npm ci --ignore-scripts --no-audit --no-fund  # Skip if you don't use Chromium
+make ui
+./bin/singleflight status
+./bin/singleflight ui
+```
+
+Replace any copies of the old CLI or apps installed elsewhere, including helpers in `~/Applications`. Reopen only the helpers you use. Review the macOS permissions and login items after replacing an app. Each includes its own coordinator. Old versions can reject the new desktop session names, Activity fields or `privacy.activity` setting. Update them before using these features. Check `singleflight doctor` to verify which binary is on your PATH.
+
 ### Chromium
 
-1. Run `singleflight init --browser chrome`. Substitute `chromium` or `chrome-for-testing` when appropriate. This registers a user-level native host for that browser.
+1. On the Mac, choose **Browser extensions**, select the browser and click **Set up**. It registers the user-level host, reveals the folder in Finder and tries to open the extension manager. Use **Copy address** if the browser declines. The button expects a complete build in a stable checkout and the default data directory. From a terminal, run `singleflight init --browser chrome` instead, substituting `chromium` or `chrome-for-testing` as needed.
 2. If permitted, open `chrome://extensions`, enable Developer mode, choose **Load unpacked** and select **`dist/extension`**. The expected extension ID is `pjlpcibldogagaeopckoekgkijklpfmi`. See [Chrome's unpacked extension guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world).
 3. Check `singleflight doctor` and open the extension's toolbar menu. The menu should show available slots. Already-open chat pages need a fresh load. Save drafts first.
+
+Already installed from this folder? Leave the existing extension in place. Use **Reload** in the extension manager after changing its files, then refresh the relevant pages when your drafts are safe. There is no Web Store listing or silent install.
 
 ChatGPT is the primary adapter. Claude.ai and Gemini are experimental. The package targets Chromium 120+ with default user data locations. Private windows, other profiles, other browsers, desktop apps and remote machines participate only where a supported integration is installed and connected. Do not bypass managed browser restrictions.
 
@@ -126,7 +144,8 @@ On macOS 13+, run `make safari` from source or use the app in the macOS archive.
 | Open a supported chat | A new conversation needs a slot. Refreshing or opening the same identified conversation in the same browser profile shares the existing slot. |
 | Send the first message | A same-page transition from a draft to its persistent ID usually keeps its original slot and start time. |
 | Switch chats in one tab | The prior slot stays active. The new conversation must fit the limit. Back or the original tab returns to the admitted conversation. |
-| Close a tab | Its claims are detached. Other tabs holding the same conversation continue. Hidden or abandoned claims expire after the configured timeout. |
+| Close a Chromium tab | Its claims are detached. Other tabs holding the same conversation continue. Hidden or abandoned claims expire after the configured timeout. |
+| Open a supported Mac window | The guard counts it when you bring it forward. If it can identify the selected tab, a second tab also needs a slot. Check the [coverage limits](desktop.md#where-it-can-miss). |
 | Override | Wait for the configured delay and deliberately confirm an extra session. Nothing is stopped. Normal limits still apply to later attempts. |
 | Focus | Temporarily cap new admissions at one and suspend overrides. All previously admitted work continues. |
 
@@ -157,6 +176,12 @@ singleflight stats
 singleflight stats --json
 singleflight stats --csv
 singleflight stats --clear          # Delete existing analytics
+singleflight activity               # See recent actions without changing consent
+singleflight activity on            # Save app and action details plus summaries
+singleflight activity summary       # Record only timing and counts
+singleflight activity off           # Stop both, keep history until cleared
+singleflight activity --json
+singleflight activity --csv
 singleflight doctor
 singleflight disable                # Clear claims and pause enforcement
 singleflight enable
@@ -181,7 +206,7 @@ coding_agents = 1
 browser_chats = 1
 ```
 
-All three limits default to 1 and accept 1–100. Both the total and category limit must allow an admission. Disable individual adapters with `false` under `[applications]`. Overrides default to enabled with a 60-second delay (0–86,400). Browser inactivity defaults to 30 minutes (1–43,200). It is measured from the last visible check, without tracking input. Live terminal processes never expire by age.
+All three limits default to 1 and accept 1–100. Both the total and category limit must allow an admission. The OpenCode Mac app shares `coding_agents`. The Claude and ChatGPT apps share `browser_chats`. Disable individual adapters with `false` under `[applications]`. Overrides default to enabled with a 60-second delay (0–86,400). Browser and desktop inactivity default to 30 minutes (1–43,200), measured from the last visible check. Live terminal processes never expire by age.
 
 ## Privacy and ideas
 
@@ -204,12 +229,25 @@ Ideas are plaintext. Type only what you want to keep. The `park` prompt, the ter
 
 ### Optional local usage
 
-Set `analytics = true` under `[privacy]`. `stats --json` and `stats --csv` write to stdout. Use a private destination when redirecting. Both include totals, daily and ISO-weekly UTC buckets, attempts, overrides, concurrency, focus time, completed session time and duration bins. The ledger retains at most 10,000 usage events. Turning collection off stops new recording. Use `stats --clear` to erase prior events.
+Recording starts **off**. In the Mac window choose **Activity**, or use `singleflight activity` in a terminal. These controls edit only the two flags under `[privacy]` in `config.toml`. If you use quoted or dotted keys, set them by hand.
+
+| Choice | CLI argument | What is recorded on this device |
+| --- | --- | --- |
+| Off | `off` | No new usage history. Live slots and explicit ideas continue to work. |
+| Summaries only | `summary` | `analytics = true` and `activity = false`. Times, counts, session durations and event types. No app names in history. |
+| Enable Activity | `on` | Both flags true. Also save fixed action and app labels, including which app was in flight during a blocked attempt or an idea save when there was exactly one. |
+
+For example, you might see **Tried to launch OpenCode** during **Claude Code**. Activity only covers actions singleflight recognizes. It cannot reconstruct what you typed, what a task was about, unrelated browsing or the contents of a parked idea. The window shows up to 40 recent actions, plus counts over all retained history. Saving an idea counts only with Activity enabled and a session in flight.
+
+`singleflight stats --json` and `--csv` export aggregate totals with daily and ISO-weekly UTC buckets, attempts, overrides, concurrency, focus time, completed session time and duration bins. `singleflight activity --json` and `--csv` export retained action details newest first. JSON action times are Unix milliseconds. CSV uses UTC. All exports go to stdout. Use a private destination when redirecting.
+
+The ledger retains up to 10,000 events across both modes. Turning off recording keeps prior history. **Clear history** in the window or `singleflight stats --clear` erases it without touching active sessions or ideas. Delete any exports separately.
 
 A blocked retry on the same pending ticket counts once. Durations are estimates, especially after a crash, sleep or browser lease expiry. The [measurement notes](architecture.md#measurement) explain how to read them. Session counts do not measure comprehension, productivity or the quality of your work.
 
 ## Recovery
 
+- **Desktop guard misses a switch.** Check the guard menu with the app in front. “Window only” means the selected tab is hidden. The guard cannot block all switches in that case. Use a [supported terminal integration](#conversations-inside-a-running-tool) or Chromium where appropriate. If a control is caught incorrectly, pause or quit the guard.
 - **An open terminal is missing.** Check `singleflight doctor`, the enabled applications, and `[behavior]`. Return the agent to its interactive prompt and run `singleflight status` in another terminal. If OS metadata is unavailable, use the shell integration for subsequent launches and respect any system restrictions. If `released.json` is damaged, preserve it before moving it aside. Discovery pauses while it is unreadable. Removing it lets previously released agents count again.
 - **Browser offline**. The intervention gives way to a dismissible notice. Keep the tab and draft open. Check `singleflight doctor`, the extension ID and the binary's location. Re-register the correct browser if needed, then click **Retry**. Existing leases can remain until release or expiry.
 - **Stale slot**. Inspect `singleflight status`. Use `singleflight release ID` if a browser crashed, an application detached, or a process can no longer be identified. This only changes accounting.
@@ -220,7 +258,7 @@ A blocked retry on the same pending ticket counts once. Durations are estimates,
 
 ## Uninstall
 
-1. Finish any open idea entry. Quit the Mac window and remove any copy of singleflight.app you installed. Remove the unpacked extension in every browser profile. If you installed the Safari helper, turn off **Open at login**, quit it, revoke its Automation permission and remove the app as described in [Safari removal](safari.md#remove).
+1. Finish any open idea entry. Quit the Mac window and remove any copy of singleflight.app you installed. Remove the unpacked extension in every browser profile. For each helper, turn off **Open at login**, quit, revoke its permission and remove the app. See [Accessibility and desktop guard removal](desktop.md#remove) and [Automation and Safari removal](safari.md#remove).
 2. Remove only the hook or PATH line you added to your shell startup file. Existing shells can finish naturally. Open a new shell to drop temporary functions.
 3. While the binary is still available, run `singleflight uninstall` to disable accounting and remove verified browser and conversation registrations. It keeps your config, ideas and usage data. For complete local removal, **`singleflight uninstall --purge` deletes those files**. Copy any wanted ideas first. Use the same profiles and data directory as installation. Close your tools normally when ready. Codex manages its own hook review records, which singleflight never changes.
 4. Remove your binary and any symlink you added to it. Remove the unpacked folder or checkout when no longer needed. Delete any exports, backups or archived builds you made. Unknown files and modified manifests are left alone. No administrator changes or third-party binary patches need undoing.

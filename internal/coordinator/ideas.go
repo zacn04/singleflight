@@ -81,5 +81,17 @@ func (s Store) Ideas(action, value string) (items []Idea, err error) {
 		}
 		return s.Dir.Replace(ideasFile, b.Bytes())
 	})
+	// A successful save never depends on the analytics ledger. Pass no
+	// idea text or ID to it, and count only saves during an active session.
+	if err == nil && action == "park" {
+		if c, e := ReadConfig(s.Dir); e == nil && c.activity() {
+			_ = s.update(func(t *transaction) error {
+				if len(t.Sessions) > 0 && t.config.activity() {
+					t.record(Event{At: t.now, Kind: "park"})
+				}
+				return nil
+			})
+		}
+	}
 	return
 }

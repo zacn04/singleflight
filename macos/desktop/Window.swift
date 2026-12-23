@@ -48,6 +48,8 @@ struct DeskWindow: View {
     @Environment(\.colorScheme) private var scheme
     @State private var completed = false
     @State private var confirmation: Confirmation?
+    @State private var setup: SetupSection?
+    @State private var activity = false
     @FocusState private var writing: Bool
 
     private var night: Bool { scheme == .dark }
@@ -68,6 +70,9 @@ struct DeskWindow: View {
                 Text("singleflight")
                     .font(.system(size: 17, weight: .semibold, design: .monospaced)).tracking(-0.75)
                 Spacer()
+                Button("Activity") { activity = true }
+                    .buttonStyle(.plain).font(.system(size: 13, weight: .medium))
+                    .padding(.horizontal, 6).help("Review local activity and privacy settings")
                 focusMenu
             }
             .padding(.horizontal, 28)
@@ -88,19 +93,32 @@ struct DeskWindow: View {
                 Image(systemName: "lock").accessibilityHidden(true)
                 Text("Local to this Mac")
                 Spacer()
+                Button { setup = .browsers } label: {
+                    Label("Browser extensions", systemImage: "puzzlepiece.extension")
+                }.help("Connect Chrome, Chromium or Safari")
+                Divider().frame(height: 12).padding(.horizontal, 4)
+                Button { setup = .apps } label: {
+                    Text("Mac apps")
+                }.help("Set up the optional desktop guard")
                 Button { desk.refresh() } label: {
                     Image(systemName: "arrow.clockwise").frame(width: 26, height: 26)
                 }
                 .buttonStyle(.plain).help("Refresh (⌘R)").keyboardShortcut("r")
                 .accessibilityLabel("Refresh sessions and ideas")
             }
-            .font(.system(size: 12)).foregroundColor(quiet)
+            .buttonStyle(.plain).font(.system(size: 12)).foregroundColor(quiet)
             .padding(.horizontal, 28).padding(.vertical, 10)
         }
         .foregroundColor(ink)
         .background(paper.ignoresSafeArea())
         .tint(ink)
         .frame(minWidth: 454, idealWidth: 534, minHeight: 410, idealHeight: 616)
+        .sheet(item: $setup, onDismiss: { desk.refresh() }) { page in
+            SetupSheet(section: page)
+        }
+        .sheet(isPresented: $activity, onDismiss: { desk.refresh() }) {
+            ActivitySheet()
+        }
         .alert(item: $confirmation) { item in
             switch item {
             case .release(let session):
@@ -161,8 +179,8 @@ struct DeskWindow: View {
                         .font(.system(size: 31, weight: .semibold)).tracking(-0.95)
                         .lineLimit(1).minimumScaleFactor(0.78)
                     HStack(spacing: 7) {
-                        Image(systemName: item.browser ? "globe" : "terminal").accessibilityHidden(true)
-                        Text(item.browser ? "Browser" : "Terminal")
+                        Image(systemName: item.desktop == true ? "macwindow" : item.browser ? "globe" : "terminal").accessibilityHidden(true)
+                        Text(item.desktop == true ? "Desktop" : item.browser ? "Browser" : "Terminal")
                         Text("·")
                         TimelineView(.periodic(from: .now, by: 1)) { tick in
                             Text(elapsed(item.seconds + max(0, Int(tick.date.timeIntervalSince(desk.checked)))))

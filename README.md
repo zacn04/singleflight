@@ -14,7 +14,7 @@ You start Claude Code. While it’s working, you open ChatGPT to explore a secon
 
 **singleflight gives you a moment to decide.** Return to the first task, save the idea for later, or wait 60 seconds to make an exception. Your agent keeps running.
 
-One [configurable limit](docs/guide.md#configuration) covers interactive AI agents and connected browser chats. singleflight runs locally, with no account, telemetry, or background coordinator.
+One [configurable limit](docs/guide.md#configuration) covers interactive agents, connected browser chats and supported Mac windows on the same computer. singleflight runs locally, with no account, telemetry, or background coordinator.
 
 ## Quick start
 
@@ -47,16 +47,21 @@ See what’s in flight, start a focus period, or collect ideas without switching
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/desk-dark.png">
-    <img src="docs/images/desk-light.png" width="480" alt="The local Mac window showing one Claude Code session, elapsed time, a release control, and two parked ideas.">
+    <img src="docs/images/desk-light.png" width="480" alt="The local Mac window with one Claude Code session, parked ideas, Activity, and setup controls for browsers and Mac apps.">
   </picture>
 </p>
 
 ```sh
+npm ci --ignore-scripts  # Optional, for Chromium setup
 make ui
 singleflight ui
 ```
 
-The [optional window](docs/guide.md#mac-window) requires macOS 13+ and Apple Command Line Tools. It uses the same local files as the CLI. You can close it at any time.
+The [window](docs/guide.md#mac-window) requires macOS 13+ and Apple Command Line Tools. You can close it at any time. [Upgrading an existing install?](docs/guide.md#updating-the-mac-apps)
+
+- **Browser extensions** prepares the Chromium host and reveals the folder for **Load unpacked**. You can also open the Safari helper here.
+- **Mac apps** opens the optional desktop guard. The guard needs your permission and shows whether it can recognize the selected tab.
+- **Activity** lets you opt into local summaries or see which tool you tried to open during a session. Both start off.
 
 ## Connect your tools
 
@@ -66,6 +71,7 @@ The [optional window](docs/guide.md#mac-window) requires macOS 13+ and Apple Com
 | [Inside a running agent](docs/guide.md#conversations-inside-a-running-tool) | Optional OpenCode commands and Claude Code or Codex hooks. A tool can create an empty thread before a hook can reject the next prompt. |
 | [Chrome and Chromium](docs/guide.md#chromium) | ChatGPT conversations across tabs, refreshes and in-page navigation. Claude.ai and Gemini support is experimental. |
 | [Safari](docs/safari.md) | A separate menu bar helper checks the front tab and shows a reminder. It requires macOS Automation access. |
+| [OpenCode, ChatGPT and Claude for Mac](docs/desktop.md) | Experimental Accessibility guard for recognized windows, tabs, new-chat shortcuts and send controls. Custom tabs or same-window switches can get through. |
 
 This is voluntary. singleflight never kills an agent or intercepts model traffic. Use `singleflight release ID` to free a slot, or `singleflight disable` to pause enforcement. [See the limits of each adapter.](docs/architecture.md)
 

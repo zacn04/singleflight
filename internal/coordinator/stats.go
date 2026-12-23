@@ -10,21 +10,49 @@ import (
 	"time"
 )
 
-// No session identifiers or app names enter the analytics history.
+// Summaries never carry app names. Only the second opt-in permits the
+// fixed app and action enums below. No session IDs or free-form content.
 type Event struct {
 	At       int64  `json:"at"`
 	Kind     string `json:"event"`
 	Count    int    `json:"concurrent"`
 	Duration int64  `json:"duration_ms,omitempty"`
+	Action   string `json:"action,omitempty"`
+	Target   App    `json:"target,omitempty"`
+	Active   App    `json:"active,omitempty"`
 }
 
 const eventLimit = 10000
 
-func (t *transaction) record(kind string, at, duration int64) {
+func (t *transaction) attempt(r Request) {
+	action := "launch"
+	switch {
+	case r.newChat:
+		action = "new_chat"
+	case r.App.Mac():
+		action = "window"
+	case r.App.Browser() || r.Owner != "":
+		action = "chat"
+	}
+	t.record(Event{Kind: "switch", At: t.now, Target: r.App, Action: action})
+}
+
+func (t *transaction) record(e Event) {
 	if !t.config.Privacy.Analytics {
 		return
 	}
-	t.Events = append(t.Events, Event{at, kind, len(t.Sessions), max(0, duration)})
+	e.Count = len(t.Sessions)
+	if !t.config.activity() {
+		e.Action, e.Target = "", ""
+	} else if e.Kind != "focus" {
+		if e.Action == "" {
+			e.Action = e.Kind
+		}
+		if e.Count == 1 && (e.Kind == "switch" || e.Kind == "park") {
+			e.Active = t.Sessions[0].App
+		}
+	}
+	t.Events = append(t.Events, e)
 	if len(t.Events) > eventLimit {
 		t.Events = t.Events[len(t.Events)-eventLimit:]
 	}
@@ -36,6 +64,7 @@ type Bucket struct {
 	Ended     int    `json:"ended"`
 	Attempts  int    `json:"attempted_switches"`
 	Overrides int    `json:"overrides"`
+	Parked    int    `json:"parked"`
 	Peak      int    `json:"peak_concurrent"`
 	Duration  int64  `json:"session_ms"`
 	Focus     int64  `json:"focus_ms"`
@@ -46,14 +75,21 @@ type Bucket struct {
 }
 
 type Report struct {
-	Enabled bool     `json:"analytics_enabled"`
-	Current int      `json:"current_concurrent"`
-	Total   Bucket   `json:"total"`
-	Daily   []Bucket `json:"daily_utc"`
-	Weekly  []Bucket `json:"weekly_iso_utc"`
+	Enabled  bool     `json:"analytics_enabled"`
+	Detailed bool     `json:"activity_enabled"`
+	Current  int      `json:"current_concurrent"`
+	Total    Bucket   `json:"total"`
+	Daily    []Bucket `json:"daily_utc"`
+	Weekly   []Bucket `json:"weekly_iso_utc"`
+	Actions  []Action `json:"actions,omitempty"`
 }
 
 func (s Store) Stats(clear bool) (result Report, err error) {
+	return s.report(clear, 0)
+}
+
+// Aggregate exports stay aggregate even when the user enables Activity.
+func (s Store) report(clear bool, rows int) (result Report, err error) {
 	err = s.check(func(t *transaction) error {
 		if clear {
 			t.Events = nil
@@ -63,6 +99,7 @@ func (s Store) Stats(clear bool) (result Report, err error) {
 			}
 		}
 		result.Enabled = t.config.Privacy.Analytics
+		result.Detailed = t.config.activity()
 		result.Current = len(t.Sessions)
 		result.Total.Period = "total"
 		days, weeks := map[string]*Bucket{}, map[string]*Bucket{}
@@ -70,7 +107,15 @@ func (s Store) Stats(clear bool) (result Report, err error) {
 			result.add(days, weeks, e)
 		}
 		if t.MeasuredFocus {
-			result.add(days, weeks, Event{t.now, "focus", result.Current, max(0, t.now-t.FocusStart)})
+			result.add(days, weeks, Event{At: t.now, Kind: "focus", Count: result.Current, Duration: max(0, t.now-t.FocusStart)})
+		}
+		for i := len(t.Events) - 1; i >= 0 && len(result.Actions) < rows; i-- {
+			if e := t.Events[i]; e.Action != "" {
+				a := Action{e.At, e.Action, e.Target.Name(), e.Active.Name(), e.Count}
+				if a.Label() != "" {
+					result.Actions = append(result.Actions, a)
+				}
+			}
 		}
 		result.Daily = sorted(days)
 		result.Weekly = sorted(weeks)
@@ -117,6 +162,8 @@ func (r *Report) add(days, weeks map[string]*Bucket, e Event) {
 				b.Attempts++
 			case "override":
 				b.Overrides++
+			case "park":
+				b.Parked++
 			case "end":
 				b.Ended++
 				b.Duration += e.Duration
@@ -143,7 +190,7 @@ func (r *Report) add(days, weeks map[string]*Bucket, e Event) {
 
 func (r Report) CSV(out io.Writer) error {
 	w := csv.NewWriter(out)
-	if err := w.Write([]string{"period_utc", "started", "ended", "attempted_switches", "overrides", "peak_concurrent", "session_ms", "focus_ms", "under_5m", "5m_to_under_30m", "30m_to_under_1h", "at_least_1h", "current_concurrent"}); err != nil {
+	if err := w.Write([]string{"period_utc", "started", "ended", "attempted_switches", "overrides", "peak_concurrent", "session_ms", "focus_ms", "under_5m", "5m_to_under_30m", "30m_to_under_1h", "at_least_1h", "current_concurrent", "parked"}); err != nil {
 		return err
 	}
 	for _, rows := range [][]Bucket{{r.Total}, r.Daily, r.Weekly} {
@@ -156,7 +203,7 @@ func (r Report) CSV(out io.Writer) error {
 			if b.Period == "total" {
 				current = strconv.Itoa(r.Current)
 			}
-			if err := w.Write(append(row, current)); err != nil {
+			if err := w.Write(append(row, current, strconv.Itoa(b.Parked))); err != nil {
 				return err
 			}
 		}

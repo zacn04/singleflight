@@ -33,4 +33,20 @@ func SFDesktop(op, data *C.char, size C.int) *C.char {
 	return C.CString(string(out))
 }
 
+// Browser registration is available only to the local window, never to
+// native messages. The window supplies a browser selector and no paths.
+//
+//export SFBrowser
+func SFBrowser(selector *C.char) *C.char {
+	d, err := local.Home()
+	if err != nil || selector == nil {
+		return nil
+	}
+	result, err := json.Marshal(desktop.ConnectBrowser(d, C.GoString(selector)))
+	if err != nil {
+		return nil
+	}
+	return C.CString(string(result))
+}
+
 func main() {}

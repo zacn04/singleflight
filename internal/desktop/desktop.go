@@ -11,10 +11,11 @@ import (
 )
 
 type Snapshot struct {
-	Status  *coordinator.View  `json:"status"`
-	Ideas   []coordinator.Idea `json:"ideas"`
-	Applied bool               `json:"applied"`
-	Notice  string             `json:"notice"`
+	Status   *coordinator.View   `json:"status"`
+	Ideas    []coordinator.Idea  `json:"ideas"`
+	Activity *coordinator.Report `json:"activity,omitempty"`
+	Applied  bool                `json:"applied"`
+	Notice   string              `json:"notice"`
 }
 
 // Report the outcome of the write separately from the subsequent refresh.
@@ -27,6 +28,16 @@ func Request(s coordinator.Store, op, value string) Snapshot {
 	var out Snapshot
 	switch op {
 	case "refresh":
+	case "activity", "activity-on", "activity-summary", "activity-off", "activity-clear":
+		mode := map[string]string{"activity-on": "on", "activity-summary": "summary", "activity-off": "off", "activity-clear": "clear"}[op]
+		report, e := s.Activity(mode, 40)
+		if e != nil {
+			return Snapshot{Notice: "Check [privacy] in config.toml and run singleflight doctor before retrying."}
+		}
+		// Keep the window response small. Aggregate exports live in the CLI.
+		report.Daily = nil
+		report.Weekly = nil
+		return Snapshot{Activity: &report, Applied: mode != ""}
 	case "park", "done", "reopen", "delete":
 		out.Ideas, err = s.Ideas(op, value)
 	case "release":

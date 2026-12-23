@@ -3,7 +3,9 @@ import AppKit
 import SwiftUI
 
 struct FocusView: View {
-    let visit: Visit
+    let decision: Decision
+    let checked: Date
+    let guidance: String
     let retry: () -> Void
     let confirm: () -> Void
     let park: () -> Void
@@ -22,12 +24,12 @@ struct FocusView: View {
     }
 
     var body: some View {
-        let view = visit.decision
+        let view = decision
         let first = view.sessions?.first
         let count = view.sessions?.count ?? 0
         let title = (first?.name ?? "In use") + (count > 1 ? "  +\(count - 1)" : "")
-        TimelineView(.periodic(from: visit.checked, by: 1)) { context in
-            let delta = max(0, Int(context.date.timeIntervalSince(visit.checked)))
+        TimelineView(.periodic(from: checked, by: 1)) { context in
+            let delta = max(0, Int(context.date.timeIntervalSince(checked)))
             let wait = max(0, (view.wait_seconds ?? 0) - delta)
             VStack(alignment: .leading, spacing: 18) {
                 Text("singleflight").font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary)
@@ -47,20 +49,26 @@ struct FocusView: View {
                         Text("Predict the result, review the implementation, or write down your next hypothesis.")
                             .foregroundStyle(.secondary).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                     }
+                } else if view.state == "allowed" {
+                    Text("Ready for one new session.").font(.title2).fontWeight(.semibold)
+                    Text("Repeat the action in the app within \(max(0,20-delta))s. Nothing is replayed.")
+                        .fixedSize(horizontal: false, vertical: true)
                 } else {
                     Text("This Safari chat is unguarded.").font(.title2).fontWeight(.semibold)
                     Text("Run singleflight doctor in a terminal, then check again. Your chat is still open.")
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                HStack(spacing: 12) {
-                    Button("Check again", action: retry)
-                    Button("Save idea for later", action: park)
-                }.controlSize(.large)
+                if view.state != "allowed" {
+                    HStack(spacing: 12) {
+                        Button("Check again", action: retry)
+                        Button("Save idea for later", action: park)
+                    }.controlSize(.large)
+                }
                 if view.ticket != nil {
                     Button(wait > 0 ? "Override in \(elapsed(wait))" : "Override once", action: confirm)
                         .buttonStyle(.plain).disabled(wait > 0)
                 }
-                Text("Switch back to your active session to continue. Your Safari tab stays open.")
+                Text(guidance)
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 32).padding(.bottom, 30).padding(.top, 6)
@@ -83,10 +91,18 @@ final class FocusPanel {
 
     func present(_ visit: Visit, retry: @escaping () -> Void,
                  confirm: @escaping () -> Void, park: @escaping () -> Void) {
+        present(visit.decision, checked: visit.checked,
+                guidance: "Switch back to your active session to continue. Your Safari tab stays open.",
+                retry: retry, confirm: confirm, park: park)
+    }
+
+    func present(_ decision: Decision, checked: Date, guidance: String, retry: @escaping () -> Void,
+                 confirm: @escaping () -> Void, park: @escaping () -> Void) {
         // Respect the close button. Reopen on the next distinct decision.
-        guard displayed != visit.checked else { return }
+        guard displayed != checked else { return }
         hide()
-        let view = NSHostingView(rootView: FocusView(visit: visit, retry: retry, confirm: confirm, park: park))
+        let view = NSHostingView(rootView: FocusView(decision: decision, checked: checked, guidance: guidance,
+                                                     retry: retry, confirm: confirm, park: park))
         let window = NSPanel(contentRect: NSRect(origin: .zero, size: view.fittingSize),
             styleMask: [.titled, .closable, .nonactivatingPanel], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -102,7 +118,7 @@ final class FocusPanel {
         window.center()
         window.orderFrontRegardless()
         panel = window
-        displayed = visit.checked
+        displayed = checked
     }
 
     func parkIdea() {

@@ -33,6 +33,8 @@ const usage = `singleflight   One shared limit for interactive AI sessions.
   ideas done|reopen|delete ID  Update an idea
   stats [--json|--csv]        Summarize local usage if enabled
   stats --clear               Delete usage history
+  activity [on|summary|off]   Inspect local actions or change what is saved
+  activity [--json|--csv]     Export saved action details
   config [--path]             Print effective TOML or its location
   doctor                      Check local coordination and registration
   disable | enable            Pause or resume enforcement
@@ -189,6 +191,14 @@ func execute(s coordinator.Store, command string, args []string) error {
 			break
 		}
 		return printStats(s, arg)
+	case "activity":
+		if len(args) > 1 || (len(args) == 1 && arg == "") {
+			break
+		}
+		switch arg {
+		case "", "on", "off", "summary", "--json", "--csv":
+			return printActivity(s, arg)
+		}
 	case "config":
 		if arg == "--path" {
 			fmt.Println(d.Path("config.toml"))

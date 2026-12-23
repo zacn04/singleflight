@@ -225,13 +225,13 @@ func (t *transaction) end(i int, at int64) {
 		t.Pending = slices.DeleteFunc(t.Pending, func(p pending) bool { return p.Owner == threadOwner+a.ID })
 	}
 	if a.Measured {
-		t.record("end", at, at-a.Since)
+		t.record(Event{Kind: "end", At: at, Duration: max(0, at-a.Since), Target: a.App})
 	}
 }
 
 func (t *transaction) stopFocus(at int64) {
 	if t.MeasuredFocus {
-		t.record("focus", at, at-t.FocusStart)
+		t.record(Event{Kind: "focus", At: at, Duration: max(0, at-t.FocusStart)})
 	}
 	t.FocusEnd = 0
 	t.FocusStart = 0
@@ -277,7 +277,7 @@ func (s Store) Release(id string) error {
 			if a.ID == id {
 				// Remember the process before freeing its final slot. A later
 				// discovery pass must respect a deliberate release.
-				if a.PID != 0 && t.config.Behavior.Detect && s.running != nil {
+				if a.PID != 0 && !a.App.Mac() && t.config.Behavior.Detect && s.running != nil {
 					if _, err := s.releases(t.Boot, &a); err != nil {
 						return err
 					}

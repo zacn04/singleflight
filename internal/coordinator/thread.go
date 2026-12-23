@@ -34,7 +34,7 @@ func threadKey(launch, id string) string {
 // root must win over promotion, even with a draft open in another tab.
 func (s Store) Thread(app App, launch, id string) (v View, err error) {
 	parts := strings.Split(launch, ":")
-	if len(parts) != 4 || parts[0] != string(app) || app.Browser() || app.Name() == "" ||
+	if len(parts) != 4 || parts[0] != string(app) || app.Browser() || app.Mac() || app.Name() == "" ||
 		len(parts[1]) != 12 || !validToken(parts[2]) || !validToken(parts[3]) ||
 		(id == "" && app != OpenCode) || len(id) > 512 {
 		return View{}, errors.New("invalid tool session metadata")
@@ -76,7 +76,7 @@ func (s Store) Thread(app App, launch, id string) (v View, err error) {
 		a := t.Sessions[anchor]
 		v = t.view(app)
 		if v.Available == 0 {
-			t.confirm(key, Request{Owner: threadOwner + a.ID}, &v)
+			t.confirm(key, Request{App: app, Owner: threadOwner + a.ID}, &v)
 			return nil
 		}
 		a.ID, a.Extra = dest, false
@@ -123,7 +123,7 @@ func (s Store) OverrideThread(code string) (v View, err error) {
 			return missing
 		}
 		v = t.view(anchor.App)
-		if !t.confirm(p.Binding, Request{Ticket: p.Token, Owner: p.Owner}, &v) {
+		if !t.confirm(p.Binding, Request{App: anchor.App, Ticket: p.Token, Owner: p.Owner}, &v) {
 			return fmt.Errorf("override available in %ds", v.Wait)
 		}
 		anchor.ID, anchor.Extra = p.Binding[:12], v.Available == 0

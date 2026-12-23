@@ -416,6 +416,30 @@ int main(int argc, char **argv) {
         self.cli("stats", "--clear")
         self.assertNotIn("events", json.loads((self.state / "state.json").read_text()))
 
+    def test_activity_privacy_and_exports(self):
+        self.cli("init")
+        self.assertEqual(json.loads(self.cli("activity", "--json").stdout), [])
+        self.cli("activity", "on")
+        proc, _ = self.start()
+        self.cli("run", "--", "opencode", "PRIVATE", code=75)
+        self.cli("park", "PRIVATE idea")
+        records = self.cli("activity", "--json").stdout
+        self.assertNotIn("PRIVATE", records)
+        self.assertEqual([e["action"] for e in json.loads(records)], ["park", "launch", "start"])
+        rows = list(csv.DictReader(io.StringIO(self.cli("activity", "--csv").stdout)))
+        self.assertEqual(rows[1]["target"], "OpenCode")
+        self.assertEqual(rows[1]["active"], "Claude Code")
+        self.assertNotIn("OpenCode", self.cli("stats", "--json").stdout)
+        self.assertNotIn("PRIVATE", (self.state / "state.json").read_text())
+        self.cli("activity", "off")
+        self.cli("run", "--", "codex", code=75)
+        self.assertEqual(records, self.cli("activity", "--json").stdout)
+        self.cli("stats", "--clear")
+        self.assertEqual(json.loads(self.cli("activity", "--json").stdout), [])
+        self.assertIn("PRIVATE idea", self.cli("ideas").stdout)
+        self.assertIsNone(proc.poll())
+        proc.communicate(b"\n", timeout=3)
+
     def test_observer_records_exit_without_next_invocation(self):
         self.cli("init")
         (self.state / "config.toml").write_text("[privacy]\nanalytics=true\n")

@@ -109,7 +109,7 @@ func (s Store) discover(t *transaction) string {
 		if p.Tool == "claude" {
 			app = Claude
 		}
-		if app.Browser() || !t.config.Enabled(app) {
+		if app.Browser() || app.Mac() || !t.config.Enabled(app) {
 			continue
 		}
 		// The process can exit between enumeration and the decision.

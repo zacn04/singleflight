@@ -9,12 +9,14 @@ browser_chats = 1
 detect_running_agents = true
 override_delay_seconds = 60
 allow_override = true
-# Browser leases only. Live terminal processes never time out.
+# Browser leases and background Mac windows. Live terminals never time out.
 idle_timeout_minutes = 30
 
 [privacy]
-# Local summaries only. No data is transmitted.
+# Local summaries. No data is transmitted.
 analytics = false
+# Optional app and action labels. Requires analytics = true as well.
+# activity = false
 # Reserved safeguards. Setting either to true is rejected.
 store_prompts = false
 store_conversation_titles = false

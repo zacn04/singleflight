@@ -27,6 +27,7 @@ type Config struct {
 	} `toml:"behavior"`
 	Privacy struct {
 		Analytics bool `toml:"analytics"`
+		Activity  bool `toml:"activity"`
 		Prompts   bool `toml:"store_prompts"`
 		Titles    bool `toml:"store_conversation_titles"`
 	} `toml:"privacy"`
@@ -59,7 +60,7 @@ func Parse(raw []byte) (Config, error) {
 		return c, errors.New("session limits must be between 1 and 100")
 	}
 	if b.Delay < 0 || b.Delay > 86400 || b.Idle < 1 || b.Idle > 43200 {
-		return c, errors.New("set delay to 0–86400 seconds and browser idle timeout to 1–43200 minutes")
+		return c, errors.New("set delay to 0–86400 seconds and idle timeout to 1–43200 minutes")
 	}
 	if c.Privacy.Prompts || c.Privacy.Titles {
 		return c, errors.New("singleflight cannot store prompts or conversation titles")
@@ -78,15 +79,20 @@ func ReadConfig(d local.Dir) (Config, error) {
 type App string
 
 const (
-	Claude    App = "claude_code"
-	OpenCode  App = "opencode"
-	Codex     App = "codex"
-	ChatGPT   App = "chatgpt"
-	ClaudeWeb App = "claude_web"
-	Gemini    App = "gemini"
+	Claude      App = "claude_code"
+	OpenCode    App = "opencode"
+	Codex       App = "codex"
+	ChatGPT     App = "chatgpt"
+	ClaudeWeb   App = "claude_web"
+	Gemini      App = "gemini"
+	MacOpenCode App = "mac_opencode"
+	MacChatGPT  App = "mac_chatgpt"
+	MacClaude   App = "mac_claude"
 )
 
 func (a App) Browser() bool { return a == ChatGPT || a == ClaudeWeb || a == Gemini }
+func (a App) Mac() bool     { return a == MacOpenCode || a == MacChatGPT || a == MacClaude }
+func (a App) chat() bool    { return a.Browser() || a == MacChatGPT || a == MacClaude }
 
 func (a App) Name() string {
 	switch a {
@@ -102,6 +108,12 @@ func (a App) Name() string {
 		return "Claude.ai"
 	case Gemini:
 		return "Gemini"
+	case MacOpenCode:
+		return "OpenCode for Mac"
+	case MacChatGPT:
+		return "ChatGPT for Mac"
+	case MacClaude:
+		return "Claude for Mac"
 	}
 	return ""
 }
@@ -111,13 +123,13 @@ func (c Config) Enabled(a App) bool {
 	switch a {
 	case Claude:
 		return v.Claude
-	case OpenCode:
+	case OpenCode, MacOpenCode:
 		return v.OpenCode
 	case Codex:
 		return v.Codex
-	case ChatGPT:
+	case ChatGPT, MacChatGPT:
 		return v.ChatGPT
-	case ClaudeWeb:
+	case ClaudeWeb, MacClaude:
 		return v.ClaudeWeb
 	case Gemini:
 		return v.Gemini

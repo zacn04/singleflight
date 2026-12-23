@@ -19,6 +19,7 @@ type Request struct {
 	From       string
 	Ticket     string
 	Renew      bool
+	newChat    bool // desktop shortcut, as distinct from selecting another tab
 }
 
 type Item struct {
@@ -27,6 +28,7 @@ type Item struct {
 	Browser bool   `json:"browser"`
 	Elapsed int64  `json:"seconds"`
 	Extra   bool   `json:"override,omitempty"`
+	Desktop bool   `json:"desktop,omitempty"`
 }
 
 type View struct {
@@ -42,6 +44,7 @@ type View struct {
 	Analytics bool   `json:"analytics"`
 	Launch    string `json:"-"` // local handoff to an opt-in interactive tool
 	Discovery string `json:"-"` // local diagnostics only
+	Idle      int    `json:"idle_seconds,omitempty"`
 }
 
 func (t *transaction) view(app App) View {
@@ -57,14 +60,14 @@ func (t *transaction) view(app App) View {
 	v.Focus = max(0, t.FocusEnd-t.now+999) / 1000
 	count := 0
 	for _, a := range t.Sessions {
-		if a.App.Browser() == app.Browser() {
+		if a.App.chat() == app.chat() {
 			count++
 		}
-		v.Sessions = append(v.Sessions, Item{a.ID, a.App.Name(), a.App.Browser(), max(0, t.now-a.Since) / 1000, a.Extra})
+		v.Sessions = append(v.Sessions, Item{a.ID, a.App.Name(), a.App.Browser(), max(0, t.now-a.Since) / 1000, a.Extra, a.App.Mac()})
 	}
 	if app != "" {
 		limit := t.config.Limits.Agents
-		if app.Browser() {
+		if app.chat() {
 			limit = t.config.Limits.Chats
 		}
 		if v.Available == 0 {
@@ -97,7 +100,7 @@ func validKey(k string) bool {
 }
 
 func (r Request) valid() bool {
-	if r.App.Name() == "" || (r.Ticket != "" && !validToken(r.Ticket)) {
+	if r.App.Name() == "" || r.App.Mac() || (r.Ticket != "" && !validToken(r.Ticket)) {
 		return false
 	}
 	if !r.App.Browser() {
@@ -170,9 +173,9 @@ func (t *transaction) start(a session, binding string) View {
 func (t *transaction) count(a session) {
 	a.Since, a.Measured = t.now, t.config.Privacy.Analytics
 	t.Sessions = append(t.Sessions, a)
-	t.record("start", t.now, 0)
+	t.record(Event{Kind: "start", At: t.now, Target: a.App})
 	if a.Extra {
-		t.record("override", t.now, 0)
+		t.record(Event{Kind: "override", At: t.now, Target: a.App})
 	}
 }
 
@@ -221,7 +224,7 @@ func (t *transaction) attach(r Request) string {
 func (t *transaction) confirm(key string, r Request, v *View) bool {
 	v.State = "blocked"
 	if !t.config.Behavior.Override || t.FocusEnd != 0 {
-		t.record("switch", t.now, 0)
+		t.attempt(r)
 		return false
 	}
 	var p pending
@@ -237,7 +240,7 @@ func (t *transaction) confirm(key string, r Request, v *View) bool {
 			t.Pending = t.Pending[1:]
 		}
 		t.Pending = append(t.Pending, p)
-		t.record("switch", t.now, 0)
+		t.attempt(r)
 	}
 	v.Ticket = p.Token
 	v.Wait = max(0, p.At+int64(t.config.Behavior.Delay)*1000-t.now+999) / 1000

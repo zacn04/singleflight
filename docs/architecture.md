@@ -16,9 +16,19 @@ A small, local, single-writer ledger keeps Go dependencies and installation simp
 
 ### Local Mac window
 
-`singleflight ui` opens the optional [Mac app](guide.md#mac-window) using Launch Services. The CLI checks the adjacent distribution directory, then the user's Applications folder and /Applications. A custom `SINGLEFLIGHT_HOME` requests a separate instance. The app has no browser permissions, background service or server. A SwiftUI window calls an in-process Go library on a serial queue. The local interface only accepts status, focus duration, release and idea operations. It cannot execute commands or grant overrides. Neither browser client has access to that interface.
+`singleflight ui` opens the optional [Mac app](guide.md#mac-window) using Launch Services. The CLI checks the adjacent distribution directory, then the user's Applications folder and /Applications. A custom `SINGLEFLIGHT_HOME` requests a separate instance. The app has no browser permissions, background service or server. The SwiftUI window calls an in-process Go library for status, focus, release, ideas and local Activity. Neither browser client can use this interface or change recording preferences.
+
+The browser setup button accepts three fixed selectors. It checks the CLI's absolute path, binary type, permissions and Go build metadata, checks for a complete extension directory and reuses the CLI's per-user native registration and receipt checks. This requires a trusted local installation. It never executes a browser-supplied command. Launch Services opens the selected browser or a known companion app only on request. The user finishes installation in the browser.
 
 While visible, the app refreshes every five seconds. Elapsed time updates locally. The latest status and the list of ideas come from separate short transactions. A write result is independent of the subsequent refresh, so a saved idea stays saved if status becomes unavailable. The app only clears text matching a successful save. Closing with an unsaved draft asks for a decision. The app leaves the state directory alone after a purge.
+
+### Desktop guard
+
+The separate [menu bar guard](desktop.md) links a private, in-process adapter. It handles only status, desktop slot operations and explicit idea saves. A serial observer samples the supported front app. Accessibility element identity distinguishes windows and, where available, selected tabs. The first identified tab takes over the provisional window slot. A complete enumeration of the same tab group can release closed tabs. Incomplete information falls back to explicit release or idle expiry.
+
+Each surface has a random in-memory token. A digest binds the app, token and the guard process instance to a slot and a pending ticket. The same directory lock covers terminal discovery, category limits and browser ownership. A renewal cannot undo a manual release. The guard handles idle cleanup and normal quit. The next transaction reaps claims after a guard crash or reboot.
+
+A front-process event tap uses the latest decision without waiting for file I/O. A blocked new-chat command has a separate ticket, so it leaves the first session usable. Confirming it reserves one slot for a manual retry within 20 seconds. The next new surface observed in that app can use the reservation. Nothing replays the original event. If a second tab already exists, the guard can filter recognized send controls while showing the reminder. Sampling, app-specific accessibility semantics and input routing make this best effort.
 
 ## Transactions
 
@@ -131,7 +141,9 @@ Chrome for Testing before version 146 used the Chrome location. See the [officia
 
 ## Measurement
 
-Analytics starts disabled. When enabled, a bounded event list records UTC millisecond times, event kind, concurrent count and elapsed milliseconds for completed sessions and focus intervals. No app name, tab ID, PID or session ID enters these events. The limit is 10,000 events, so summaries cover retained data only.
+Analytics starts disabled. Summary mode records UTC millisecond times, event kind, concurrent count and elapsed milliseconds for completed sessions and focus intervals. It omits app names. Neither mode records tab IDs, PIDs or session IDs in history. The limit is 10,000 events, so summaries cover retained data only.
+
+The additional `privacy.activity` flag takes effect only with `privacy.analytics` enabled. It adds fixed application and action labels to history. A switch or idea save can include the one app currently occupying a slot. When several are active, the history records their count without guessing which one the user was working in. A park event is best effort after an idea was saved successfully. It carries no text or idea ID. Normal `stats` exports always omit action details. The [Activity exports](guide.md#optional-local-usage) are separate.
 
 - A start increments admissions. Overrides have a separate counter. A rejected target counts once per pending ticket. With overrides off or focus active, each denied check counts. Neither measure equates to a distinct human intention.
 - Session duration ends at explicit release, final holder departure, lease expiry or observed process exit. Completed durations are assigned to the exit day. Bins are under 5 minutes, 5 to under 30, 30 to under 60, and 60 or more.

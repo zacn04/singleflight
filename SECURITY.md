@@ -14,4 +14,6 @@ singleflight is a voluntary local aid. Anyone able to run code as your user can 
 - The host accepts one exact extension origin and a short list of typed operations. It must never evaluate commands or forward arbitrary application arguments.
 - Opt-in CLI adapters must ignore prompt contents, use fixed local commands and respect host trust controls. Never attach real hook input to reports. If your workflow disallows local prompt events, leave Claude Code and Codex in launch-only mode.
 - The [Safari helper](docs/safari.md) requires browser-wide Automation permission. It must only request the front tab address and numeric window and tab identifiers while Safari is active. Do not add script execution, navigation or page-content access.
+- The [desktop guard](docs/desktop.md) requires broad Accessibility permission. Keep filtering scoped to one supported foreground PID. Never read fields, titles or message text, record keystrokes or inject input. A numeric toggle check requires a confirmed tab button.
+- Activity history must remain local, separately opt-in and limited to timestamps, counts, durations and fixed app and action labels. Omit activity exports and screenshots of real sessions from reports.
 - The browser may be unguarded while a coordinator is unavailable. Keep your draft open and follow [recovery](docs/guide.md#recovery).

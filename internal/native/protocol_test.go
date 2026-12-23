@@ -64,6 +64,8 @@ func TestRejectMalformedUnauthorizedOrUnsafeRequests(t *testing.T) {
 		`{"op":"acquire","app":"claude_code"}`, `{"op":"acquire","app":"chatgpt","key":"SECRET"}`,
 		`{"op":"park","idea":"SECRET","url":"SECRET"}`, `{"op":"park","idea":"SECRET"}{}`,
 		`{"op":"status","prompt":"SECRET"}`, `{"op":"leave","owner":"SECRET"}`,
+		`{"op":"acquire","app":"mac_opencode","pid":42,"key":"456789abcd0123456789abcd01234567"}`,
+		`{"op":"create","app":"mac_chatgpt"}`, `{"op":"activity-on"}`, `{"op":"activity-clear"}`,
 	} {
 		if v := response(t, s, payload); v.State != "unavailable" {
 			t.Fatal("accepted", payload)

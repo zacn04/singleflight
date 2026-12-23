@@ -2,6 +2,9 @@
 
 ## 0.1.0 · Unreleased
 
+- Add an opt-in macOS guard for OpenCode, Claude and ChatGPT. Share slots across recognized windows and tabs, intercept supported new-chat actions and leave unknown controls alone.
+- Add browser setup buttons to the Mac window. Register Chrome, Chromium or Chrome for Testing locally, reveal the extension folder and open the Safari helper.
+- Add optional Activity in the Mac window and CLI. Inspect attempts, overrides and idea saves during sessions. App and action details require separate consent. Export locally as JSON or CSV and erase retained history without touching ideas.
 - Detect existing foreground Claude Code, Codex CLI and OpenCode terminal sessions on macOS and Linux. Respect explicit releases until the process exits. Disable automatic detection with `behavior.detect_running_agents = false`.
 - Add an optional native Mac window for session status, focus mode, slot release and parked ideas. Open it with `singleflight ui`.
 - Share a per-user session limit across Claude Code, OpenCode, Codex CLI and a Manifest V3 extension.

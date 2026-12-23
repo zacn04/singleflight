@@ -10,7 +10,7 @@ compile() {
     swiftc -swift-version 5 -target "$target" -warnings-as-errors -Osize -gnone \
         -whole-module-optimization -import-objc-header "$out/desk.h" \
         -file-prefix-map "$PWD"=. -Xlinker -S -Xlinker -x "$out/desk.a" \
-        macos/desktop/Desk.swift macos/desktop/Window.swift "$@"
+        macos/desktop/Desk.swift macos/desktop/Window.swift macos/desktop/Setup.swift macos/desktop/Activity.swift "$@"
 }
 case "$1" in
     build)

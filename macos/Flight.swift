@@ -88,6 +88,7 @@ struct Decision: Decodable {
     var sessions: [Session]?
     var id, ticket: String?
     var wait_seconds, total, available, focus_seconds: Int?
+    var idle_seconds: Int?
 
     static func ask(_ message: [String: String]) -> Decision {
         let offline = Decision(state: "unavailable")

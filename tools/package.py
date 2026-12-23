@@ -15,13 +15,14 @@ PLATFORM = "-".join(subprocess.check_output(
     ["go", "env", "GOOS", "GOARCH"], cwd=ROOT, text=True
 ).splitlines())
 BINARY = "bin/singleflight"
-APPS = {"singleflight": "Singleflight", "singleflight for Safari": "SingleflightSafari"}
+APPS = {"singleflight": "Singleflight", "singleflight for Safari": "SingleflightSafari",
+        "singleflight Guard": "SingleflightGuard"}
 EXECUTABLES = {BINARY, *(f"dist/{name}.app/Contents/MacOS/{exe}" for name, exe in APPS.items())}
 PUBLIC = [
     "README.md", "LICENSE", "SECURITY.md", "THIRD_PARTY.md", "CHANGELOG.md",
     "CONTRIBUTING.md", "CODE_OF_CONDUCT.md",
     "docs/architecture.md", "docs/threat-model.md", "docs/build.md", "docs/interaction.md", "docs/safari.md", "docs/guide.md",
-    "docs/images/focus-light.png", "docs/images/focus-dark.png",
+    "docs/desktop.md", "docs/images/focus-light.png", "docs/images/focus-dark.png",
     "docs/images/desk-light.png", "docs/images/desk-dark.png",
     "docs/images/singleflight-light.svg", "docs/images/singleflight-dark.svg",
     "internal/coordinator/config.example.toml",
@@ -38,6 +39,8 @@ SOURCE = [
     "internal/install/opencode.ts", "tests/harnesses.py",
     "cmd/desktop/*.go", "macos/desktop/*.swift", "macos/desktop/Info.plist",
     "tools/desktop.sh", "tests/DesktopTests.swift", "tests/desktop.py",
+    "cmd/guard/*.go", "macos/guard/*.swift", "macos/guard/Info.plist",
+    "tools/guard.sh", "tests/GuardTests.swift", "tests/guard.py",
     "macos/*.swift", "macos/Info.plist", "macos/Safari.entitlements", "macos/Singleflight.icns",
     "tools/safari.sh", "tests/SafariTests.swift", "tests/safari.py",
     "extension/src/*.ts", "extension/*.css", "extension/*.html", "extension/icons/*.png",
