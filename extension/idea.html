@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Save an idea · singleflight</title>
+  <link rel="stylesheet" href="page.css">
+  <script defer src="idea.js"></script>
+</head>
+<body>
+  <main>
+    <div class="brand">singleflight</div>
+    <form>
+      <label for="idea">Save an idea for later</label>
+      <input type="text" id="idea" required autofocus maxlength="2048" autocomplete="off" spellcheck="false" aria-describedby="note">
+      <p id="note" role="status">Stored on this device. Review with <code>singleflight ideas</code>.</p>
+      <button type="submit">Save idea</button>
+    </form>
+  </main>
+</body>
+</html>

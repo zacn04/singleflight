@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PRIVATE_CONVERSATION_TITLE</title>
+<form>
+  <textarea aria-label="Draft">PRIVATE_PROMPT_TEXT</textarea>
+  <button>Send</button>
+</form>
+<p>PRIVATE_MODEL_RESPONSE</p>
+<a href="/c/another-history-item">Existing conversation</a>
+<button id="new">New chat</button>
+<script>
+  document.querySelector('form').onsubmit = event => {
+    event.preventDefault()
+    history.replaceState({}, '', '/c/fresh-thread-id?token=PRIVATE_CREDENTIAL')
+  }
+  document.querySelector('a').onclick = event => {
+    event.preventDefault()
+    history.pushState({}, '', '/c/another-history-item')
+  }
+  document.querySelector('#new').onclick = () => history.pushState({}, '', '/')
+</script>

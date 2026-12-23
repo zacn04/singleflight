@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "singleflight",
+  "version": "0.1.0",
+  "minimum_chrome_version": "120",
+  "description": "Share one conversation limit with your terminal. Save ideas locally when your hands are full.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwmWsvBdKtLSsK1LvK0Yf8LSh+1wEc3h3OwS9IRDMxh3CZTz0hAH1t3ILI/pbEcr0WR8b5/hKnm/RuxOgwpKGEcpXmz++y9+XYLbehPya/oEeLqTTYJolqBnBGrmgu5qVt/0JOPWztcwpGklfQxDjTDWtx2oyFyaaHS4M45yrNqLbyk3CZMiYKstsQ8+7O8D9+IBn1sNyESSacftmehcxLXdKVLDqx6u33VT/8ggRwXrventLJ165g/S00tWqNX10I+RSofo3tUMKOR5SaW0nHsrTui8HOGehLwBju9yrz45J1ssRGLk4BTzlh6VgPCrnbXLTYi589fGKmzyryxu4BwIDAQAB",
+  "permissions": [
+    "nativeMessaging",
+    "storage"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "action": {
+    "default_title": "singleflight",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*"
+      ],
+      "js": [
+        "routes.js",
+        "screen.js",
+        "content.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  }
+}

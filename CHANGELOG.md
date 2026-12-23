@@ -1,0 +1,16 @@
+# Changelog
+
+## 0.1.0 · Unreleased
+
+- Add an optional native Mac window for session status, focus mode, slot release and parked ideas. Open it with `singleflight ui`.
+
+- Share a per-user session limit across Claude Code, OpenCode, Codex CLI and a Manifest V3 extension.
+- Recognize the optional `opencode2` executable as another entry point to OpenCode.
+- Add optional checks inside OpenCode, Claude Code and Codex CLI. Count distinct conversations, preserve the first slot across resumes, and allow a timed, one-use `singleflight override CODE`. Direct API calls remain unaffected.
+- Start with one slot. Configure separate ceilings for terminals and browser chats.
+- Track ChatGPT conversations across refreshes, duplicate tabs and same-document draft promotion. Include experimental Claude.ai and Gemini route adapters.
+- Offer a delayed override, timed focus mode, explicit release and a local idea list.
+- Add opt-in usage summaries, JSON and CSV output, diagnostic checks and reversible user-level native host registration.
+- Add the optional macOS Safari menu bar helper with a per-user login setting, foreground-only reminders and the same local coordinator. Recognize CLI symlinks when verifying a native host.
+
+This is a source distribution. No browser store listing, signed installer or hosted service is required.

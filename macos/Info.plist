@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>org.singleflight.Safari</string>
+  <key>CFBundleExecutable</key><string>SingleflightSafari</string>
+  <key>CFBundleName</key><string>singleflight for Safari</string>
+  <key>CFBundleDisplayName</key><string>singleflight for Safari</string>
+  <key>CFBundleIconFile</key><string>Singleflight</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0.1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSUIElement</key><true/>
+  <key>LSMultipleInstancesProhibited</key><true/>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSPrincipalClass</key><string>NSApplication</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>singleflight checks the front tab’s address while Safari is active to count ChatGPT, Claude.ai and Gemini chats. It never saves addresses, reads page text or navigates for you.</string>
+</dict>
+</plist>

@@ -1,0 +1,26 @@
+# Each session must fit both the total and its own category.
+[limits]
+total_sessions = 1
+coding_agents = 1
+browser_chats = 1
+
+[behavior]
+override_delay_seconds = 60
+allow_override = true
+# Browser leases only. Live terminal processes never time out.
+idle_timeout_minutes = 30
+
+[privacy]
+# Local summaries only. No data is transmitted.
+analytics = false
+# Reserved safeguards. Setting either to true is rejected.
+store_prompts = false
+store_conversation_titles = false
+
+[applications]
+claude_code = true
+opencode = true
+codex = true
+chatgpt = true
+claude_web = true
+gemini = true
