@@ -39,7 +39,8 @@ The Go race detector needs a supported C toolchain. On Linux, install Playwright
 | `make cli && python3 tests/terminal.py` | Parallel subprocess race, interactive zsh, existing terminal discovery, PTYs, signals, status, utilities, synthetic hook events, privacy, ideas, stats, installation and removal |
 | `make browser` | Browser fixtures plus the actual Go native host and mock CLI agents |
 | `make test-ui` | Local desktop state, unsaved input, Activity consent and clearing, Chrome-family host setup and removal in a temporary home |
-| `make test-guard` | Synthetic windows, selected tabs, control and shortcut filters, overrides, observer exit, privacy, cleanup and mock CLI interaction |
+| `make test-guard` | Synthetic windows and tabs, shortcut filters, multi-app Pause and Quit restrictions, system exit, recovery, overrides, privacy and mock CLI interaction |
+| `SF_GUARD_FIXTURE=1 bin/guard/tests panels` | After `make test-guard` on a Mac with WindowServer, exercise Close, Escape and owner withdrawal on hidden AppKit panels. No Accessibility access needed. |
 | `make test-safari` | On macOS, build and verify the app, test its read-only event descriptors with synthetic replies, then check the actual Go ledger against mock CLI sessions |
 | `SF_EXTENDED=1 node tests/browser.mjs` | Also wait for a visible heartbeat and a browser worker idle interval after the normal build |
 | `make verify` | Standard suites excluding the longer idle interval. On macOS the real Chromium extension also coordinates with synthetic Safari and desktop guard clients in both directions |

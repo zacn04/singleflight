@@ -2,6 +2,7 @@
 
 ## 0.1.0 · Unreleased
 
+- Keep blocked desktop reminders from being dismissed. Lock the guard's ordinary Pause and Quit controls until the apps that triggered a block exit. Preserve explicit disable and system shutdown.
 - Add an opt-in macOS guard for OpenCode, Claude and ChatGPT. Share slots across recognized windows and tabs, intercept supported new-chat actions and leave unknown controls alone.
 - Add browser setup buttons to the Mac window. Register Chrome, Chromium or Chrome for Testing locally, reveal the extension folder and open the Safari helper.
 - Add optional Activity in the Mac window and CLI. Inspect attempts, overrides and idea saves during sessions. App and action details require separate consent. Export locally as JSON or CSV and erase retained history without touching ideas.

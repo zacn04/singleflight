@@ -60,7 +60,7 @@ singleflight ui
 The [window](docs/guide.md#mac-window) requires macOS 13+ and Apple Command Line Tools. You can close it at any time. [Upgrading an existing install?](docs/guide.md#updating-the-mac-apps)
 
 - **Browser extensions** prepares the Chromium host and reveals the folder for **Load unpacked**. You can also open the Safari helper here.
-- **Mac apps** opens the optional desktop guard. The guard needs your permission and shows whether it can recognize the selected tab.
+- **Mac apps** opens the optional desktop guard. After a block, [Pause and Quit stay locked](docs/desktop.md#what-stays-open-after-a-block) while the app that triggered it is running.
 - **Activity** lets you opt into local summaries or see which tool you tried to open during a session. Both start off.
 
 ## Connect your tools

@@ -157,7 +157,7 @@ struct SetupSheet: View {
         row("hand.raised", "Your permission",
             "Accessibility gives the guard broad access to this Mac. Enable it only where permitted. The guard never stores keystrokes or reads messages.")
         row("eye", "Check coverage",
-            "The menu bar icon shows whether the guard can see the selected tab or only the window. Custom controls can slip through. Pause or quit from that menu.")
+            "The menu shows whether the guard sees the selected tab or only the window. Custom controls can slip through. After a block, quit that app to unlock Pause and Quit.")
         Button("Open desktop guard") { launch(.guardApp) }.buttonStyle(SetupButton())
     }
 

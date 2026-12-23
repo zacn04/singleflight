@@ -59,11 +59,16 @@ final class DesktopGuard: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var inputFailed = false
     private var hadAccess = false
     private var lastCleanup = Date.distantPast
+    private var exitPolicy = GuardExitPolicy()
+    private var lastHealthCheck = Date.distantPast
+    private var checkingHealth = false
+    private var systemExitRequested = Date.distantPast
 
     func applicationDidFinishLaunching(_ note: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "macwindow", accessibilityDescription: "singleflight Guard")
         item.menu = NSMenu()
+        item.menu?.autoenablesItems = false
         item.menu?.delegate = self
         input.action = { [weak self] action in self?.check(action) }
         input.used = { [weak self] key in
@@ -76,6 +81,7 @@ final class DesktopGuard: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(self, selector: #selector(changed), name: NSWorkspace.didActivateApplicationNotification, object: nil)
         center.addObserver(self, selector: #selector(quitApp(_:)), name: NSWorkspace.didTerminateApplicationNotification, object: nil)
+        center.addObserver(self, selector: #selector(systemExit), name: NSWorkspace.willPowerOffNotification, object: nil)
         for name in [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
             center.addObserver(self, selector: #selector(sleep), name: name, object: nil)
         }
@@ -115,11 +121,13 @@ final class DesktopGuard: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func sleep() { suspended = true; stop() }
     @objc private func wake() { suspended = false; changed() }
+    @objc private func systemExit() { systemExitRequested = Date() }
 
     @objc private func quitApp(_ note: Notification) {
         guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
               MacClient(bundleID: app.bundleIdentifier) != nil else { return }
         let pid = app.processIdentifier
+        exitPolicy.prune(access: Access.trusted)
         if input.pid == pid { stop() }
         let watcher = observer
         queue.async {
@@ -137,6 +145,8 @@ final class DesktopGuard: NSObject, NSApplicationDelegate, NSMenuDelegate {
             queue.async { watcher.policy.expired(now: Date()) { _ in false } }
         }
         let trusted = Access.trusted
+        exitPolicy.prune(access: trusted)
+        if !exitPolicy.canStop { checkHealth(now) }
         if hadAccess && !trusted {
             stop()
             let watcher = observer
@@ -151,6 +161,23 @@ final class DesktopGuard: NSObject, NSApplicationDelegate, NSMenuDelegate {
         check(.observe)
     }
 
+    // Explicit disable, an unavailable coordinator or revoked permission
+    // must allow recovery even while all affected apps are in the background.
+    private func checkHealth(_ now: Date) {
+        guard !checkingHealth, !(0..<3).contains(now.timeIntervalSince(lastHealthCheck)) else { return }
+        checkingHealth = true
+        lastHealthCheck = now
+        let clients = exitPolicy.clients
+        queue.async {
+            let inactive = clients.filter { Decision.ask(["op":"status", "app":$0.rawValue]).state != "ready" }
+            DispatchQueue.main.async {
+                self.checkingHealth = false
+                self.exitPolicy.prune(access: Access.trusted, inactive: inactive)
+                if let current = self.input.active, inactive.contains(current.surface.client) { self.stop() }
+            }
+        }
+    }
+
     private func check(_ action: GuardAction) {
         guard let app = front, Access.trusted else { stop(); return }
         if busy, case .observe = action { return }
@@ -162,6 +189,9 @@ final class DesktopGuard: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let reading = autoreleasepool { watcher.read(app, action:action, expected:expected) }
             DispatchQueue.main.async {
                 self.busy = false
+                if let r = reading.result, !self.paused && Access.trusted {
+                    self.exitPolicy.observe(r) { !app.isTerminated }
+                }
                 guard self.generation == version, self.front?.processIdentifier == app.processIdentifier else { return }
                 self.show(reading.message)
                 guard let r = reading.result, Access.trusted else { self.stop(); return }
@@ -174,8 +204,12 @@ final class DesktopGuard: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     self.show("Reminders only · Check Accessibility")
                 }
                 if r.decision.state == "blocked" || r.permission != nil {
+                    let creating = r.request && !r.originalBlocked && r.decision.state == "blocked"
+                    let stay: (() -> Void)? = creating ? { [weak self] in self?.check(.keepCurrent(r.checked)) } : nil
+                    let guidance = r.request ? "Your current session stays open." : "Return to the original tab. Your draft stays in place."
                     self.panel.present(r.decision, checked:r.checked,
-                        guidance: r.request ? "Your current session stays open." : "Return to the original tab. Your draft stays in place.",
+                        guidance: guidance + " The guard stays on while \(r.surface.client.name) is open.",
+                        dismissible: false, keepCurrent: stay,
                         retry: { [weak self] in self?.check(.retry) },
                         confirm: { [weak self] in self?.check(.confirm(r.checked)) },
                         park: { [weak self] in self?.panel.parkIdea() })
@@ -185,23 +219,29 @@ final class DesktopGuard: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        exitPolicy.prune(access: Access.trusted)
         menu.removeAllItems()
         func add(_ text: String, _ action: Selector? = nil) -> NSMenuItem {
             let row = menu.addItem(withTitle: text, action: action, keyEquivalent: "")
             row.target = self
+            row.isEnabled = action != nil
             return row
         }
         _ = add("singleflight Guard")
         _ = add(message)
+        if let reason = exitPolicy.explanation { _ = add(reason) }
         menu.addItem(.separator())
         if !Access.trusted { _ = add("Allow Accessibility…", #selector(permission)) }
         else if !paused { _ = add("Check again", #selector(retry)) }
-        _ = add(paused ? "Resume desktop guard" : "Pause and release desktop slots", #selector(toggle))
+        let pause = add(paused ? "Resume desktop guard" : "Pause and release desktop slots", #selector(toggle))
+        pause.isEnabled = exitPolicy.canStop
         _ = add("Save idea for later…", #selector(park))
         menu.addItem(.separator())
         let login = add("Open at login", #selector(toggleLogin))
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        _ = add("Quit singleflight Guard", #selector(quit)).keyEquivalent = "q"
+        let quit = add("Quit singleflight Guard", #selector(quit))
+        quit.keyEquivalent = "q"
+        quit.isEnabled = exitPolicy.canStop
     }
 
     @objc private func permission() {
@@ -215,6 +255,8 @@ final class DesktopGuard: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func park() { panel.parkIdea() }
     @objc private func retry() { inputFailed = false; check(.retry) }
     @objc private func toggle() {
+        exitPolicy.prune(access: Access.trusted)
+        guard exitPolicy.canStop else { return }
         paused.toggle()
         stop()
         if paused {
@@ -228,9 +270,21 @@ final class DesktopGuard: NSObject, NSApplicationDelegate, NSMenuDelegate {
         do { try Login.set(SMAppService.mainApp.status != .enabled) }
         catch { show("Check Login Items in System Settings") }
     }
-    @objc private func quit() { NSApp.terminate(nil) }
+    @objc private func quit() {
+        exitPolicy.prune(access: Access.trusted)
+        if exitPolicy.canStop { NSApp.terminate(nil) }
+    }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // AppKit can also deliver a normal Quit without going through our
+        // menu. Never veto a system logout, shutdown, restart or Quit All.
+        exitPolicy.prune(access: Access.trusted)
+        let reason = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: AEKeyword(kAEQuitReason))
+        let ending = reason != nil || (0..<60).contains(Date().timeIntervalSince(systemExitRequested))
+        guard exitPolicy.canQuit(systemExit: ending) else {
+            if let reason = exitPolicy.explanation { show(reason) }
+            return .terminateCancel
+        }
         suspended = true
         timer?.invalidate()
         stop()

@@ -9,6 +9,7 @@ struct FocusView: View {
     let retry: () -> Void
     let confirm: () -> Void
     let park: () -> Void
+    var keepCurrent: (() -> Void)?
 
     private func elapsed(_ seconds: Int) -> String {
         if seconds < 60 { return "\(seconds)s" }
@@ -59,6 +60,9 @@ struct FocusView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if view.state != "allowed" {
+                    if let keepCurrent {
+                        Button("Keep current session", action: keepCurrent).controlSize(.large)
+                    }
                     HStack(spacing: 12) {
                         Button("Check again", action: retry)
                         Button("Save idea for later", action: park)
@@ -78,13 +82,41 @@ struct FocusView: View {
     }
 }
 
+// A non-closable reminder belongs to the guard. Only its owner can take
+// it down after a new decision or a change of foreground application.
+@MainActor
+final class ReminderPanel: NSPanel {
+    static func mask(dismissible: Bool) -> NSWindow.StyleMask {
+        var style: NSWindow.StyleMask = [.titled, .nonactivatingPanel]
+        if dismissible { style.insert(.closable) }
+        return style
+    }
+
+    override func performClose(_ sender: Any?) {
+        if styleMask.contains(.closable) { super.performClose(sender) }
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        if styleMask.contains(.closable) { super.cancelOperation(sender) }
+    }
+
+    override func close() {
+        if styleMask.contains(.closable) { super.close() }
+    }
+
+    func withdraw() {
+        orderOut(nil)
+        super.close()
+    }
+}
+
 @MainActor
 final class FocusPanel {
-    private var panel: NSPanel?
+    private var panel: ReminderPanel?
     private var displayed: Date?
 
     func hide() {
-        panel?.orderOut(nil)
+        panel?.withdraw()
         panel = nil
         displayed = nil
     }
@@ -96,15 +128,18 @@ final class FocusPanel {
                 retry: retry, confirm: confirm, park: park)
     }
 
-    func present(_ decision: Decision, checked: Date, guidance: String, retry: @escaping () -> Void,
+    func present(_ decision: Decision, checked: Date, guidance: String, dismissible: Bool = true,
+                 keepCurrent: (() -> Void)? = nil, retry: @escaping () -> Void,
                  confirm: @escaping () -> Void, park: @escaping () -> Void) {
-        // Respect the close button. Reopen on the next distinct decision.
-        guard displayed != checked else { return }
+        if displayed == checked {
+            if !dismissible, panel?.isVisible == false { panel?.orderFrontRegardless() }
+            return
+        }
         hide()
         let view = NSHostingView(rootView: FocusView(decision: decision, checked: checked, guidance: guidance,
-                                                     retry: retry, confirm: confirm, park: park))
-        let window = NSPanel(contentRect: NSRect(origin: .zero, size: view.fittingSize),
-            styleMask: [.titled, .closable, .nonactivatingPanel], backing: .buffered, defer: false)
+                                                     retry: retry, confirm: confirm, park: park, keepCurrent: keepCurrent))
+        let window = ReminderPanel(contentRect: NSRect(origin: .zero, size: view.fittingSize),
+            styleMask: ReminderPanel.mask(dismissible: dismissible), backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.isRestorable = false
         window.becomesKeyOnlyIfNeeded = true

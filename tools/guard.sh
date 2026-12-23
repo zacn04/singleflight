@@ -25,7 +25,7 @@ case "$1" in
         codesign --verify --strict "$app"
         ;;
     test)
-        compile tests/GuardTests.swift -o "$out/tests"
+        compile macos/Focus.swift tests/GuardTests.swift -o "$out/tests"
         python3 tests/guard.py
         ;;
     *) exit 2 ;;

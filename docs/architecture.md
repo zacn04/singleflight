@@ -30,6 +30,8 @@ Each surface has a random in-memory token. A digest binds the app, token and the
 
 A front-process event tap uses the latest decision without waiting for file I/O. A blocked new-chat command has a separate ticket, so it leaves the first session usable. Confirming it reserves one slot for a manual retry within 20 seconds. The next new surface observed in that app can use the reservation. Nothing replays the original event. If a second tab already exists, the guard can filter recognized send controls while showing the reminder. Sampling, app-specific accessibility semantics and input routing make this best effort.
 
+After a denial, the guard remembers the specific running application instance in memory. The reminder rejects user close requests. Its owner withdraws it when the selection or foreground changes. A blocked creation can be cancelled without admitting a second surface. Pause and ordinary Quit stay disabled across focus changes, slot releases and overrides until all affected processes exit. The guard checks permission and coordinator health even when those apps are in the background, so explicit disable or loss of access permits recovery. The [AppKit termination delegate](https://developer.apple.com/documentation/appkit/nsapplicationdelegate/applicationshouldterminate%28_%3A%29) allows system termination. There is no restart watcher or OS-level enforcement.
+
 ## Transactions
 
 1. Open the user-owned directory without following a final symlink. Acquire `flock` with a 1.5-second timeout. Recheck the directory identity so a concurrent purge cannot swap the inode unnoticed.

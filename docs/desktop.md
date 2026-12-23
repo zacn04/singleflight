@@ -30,16 +30,24 @@ With one slot in use, try **⌘T in OpenCode**. The guard checks **⌘N** in all
 
 To make an exception, wait for **Override once**. If creation was intercepted, repeat it yourself within 20 seconds. The reservation can attach to the next newly seen surface in the same process. An unused reservation expires. **Check again** retries normally. Focus mode disables overrides. You can release a slot in the main window or with `singleflight release ID`.
 
+## What stays open after a block
+
+**The guard stays on while the app that triggered a block is running.** The blocked panel has no close button and ignores Close and Escape. Switching to an unrelated app moves it out of your way. Returning to a still-blocked window or tab brings it back. If a shortcut was stopped before it created a new chat, **Keep current session** cancels that request and returns to your allowed session. It cannot dismiss an existing blocked tab.
+
+The menu names the apps keeping **Pause** and **Quit singleflight Guard** locked. Closing a window, hiding the app, switching tabs or allowing a one-time override leaves this restriction in effect. Quit each named app normally when ready. On macOS a window can close while its app keeps running. The restriction only applies to the desktop guard. The main singleflight window and the Safari reminder can still close normally.
+
+If you need to recover without quitting an app, `singleflight disable` pauses limits across all clients. The guard checks for this even in the background. Wait a few seconds, then use its menu. Run `singleflight enable` when ready. Revoking Accessibility, disabling the relevant adapter or losing the coordinator also permits recovery. The guard leaves macOS Force Quit, logout, restart, shutdown and system administration alone. It never relaunches itself to defeat a quit.
+
 ## Where it can miss
 
 - The guard samples about once per second while your session is awake and a supported app is in front. Fast actions can get through. It learns about an already-open window when you bring it forward. It never scans messages or lists conversations in the background.
 - The guard follows tab elements and has no access to the provider’s conversation IDs. A sidebar switch inside one tab, a custom canvas or an unlabelled control can escape detection. Settings, file tabs or rebuilt accessibility elements can also look like new sessions. A remapped shortcut or keyboard layout can be ambiguous. Check the menu before relying on a specific app version.
 - Returning to the same recognized tab preserves its slot. Closing an observed window, a confirmed departure from the same complete tab strip, quitting the app, pausing or quitting the guard releases its claims. An unseen close can take until the next foreground check or the configured idle timeout. A guard crash frees its slots on the next coordinator check.
 - OpenCode uses `applications.opencode` and the coding-agent limit. ChatGPT and Claude use `applications.chatgpt` and `applications.claude_web` and the chat limit. The guard recognizes the classic and unified ChatGPT bundle IDs, so other views in the unified app can also count.
-- If an action is caught incorrectly, use **Pause and release desktop slots** or quit the guard. Use **Check again** to rejoin after an explicit release. Disable the relevant adapter in `config.toml` to exclude it. For the strongest OpenCode coverage use a [wrapped terminal with its session plugin](guide.md#conversations-inside-a-running-tool).
+- If an action is caught incorrectly, use the [recovery option](#what-stays-open-after-a-block). Use **Check again** to rejoin after an explicit release. Disable the relevant adapter in `config.toml` to exclude it. For the strongest OpenCode coverage use a [wrapped terminal with its session plugin](guide.md#conversations-inside-a-running-tool).
 
 The [implementation](../macos/guard/Accessibility.swift) uses Apple's [Accessibility API](https://developer.apple.com/documentation/applicationservices/axuielement) and [process-specific event taps](../macos/guard/Input.swift). The [OpenCode menus](https://github.com/anomalyco/opencode/blob/c9577fb771818fcf19041092a67ab1da553fcbe9/packages/desktop/apps/desktop/src/shell/menus/menubar.rs) and [AccessKit tab representation](https://github.com/AccessKit/accesskit/blob/e3d1bcfb7e71853f182666d8bd9d8c4cdc0bad63/adapters/macos/src/node.rs) inform these checks. Synthetic tests cover admission, filter decisions and lifecycle. They cannot guarantee how an installed client exposes its UI.
 
 ## Remove
 
-Turn off **Open at login**, choose **Quit singleflight Guard**, check **System Settings → General → Login Items & Extensions**, and revoke the guard's Accessibility access. Remove any installed copy of **singleflight Guard.app**. Follow the [uninstall guide](guide.md#uninstall) for the other components and optional history.
+Turn off **Open at login**. If Quit is locked, run `singleflight disable` and wait for the menu to update. Choose **Quit singleflight Guard**, check **System Settings → General → Login Items & Extensions**, and revoke the guard's Accessibility access. Remove any installed copy of **singleflight Guard.app**. Follow the [uninstall guide](guide.md#uninstall) for the other components and optional history.

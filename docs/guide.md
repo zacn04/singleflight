@@ -103,7 +103,7 @@ You can also double-click **dist/singleflight.app** in Finder or copy it to **~/
 
 ### Updating the Mac apps
 
-In your local clone, save any unsaved idea and quit the old singleflight window and menu bar helpers. Leave your agents and conversations open. To update the CLI, window, guard, Safari helper and browser files together, run the following commands.
+In your local clone, save any unsaved idea and quit the old singleflight window and menu bar helpers. Leave your agents and conversations open. If the guard’s Quit option is locked, see [recovery](desktop.md#what-stays-open-after-a-block). To update the CLI, window, guard, Safari helper and browser files together, run the following commands.
 
 ```sh
 git pull --ff-only
@@ -247,7 +247,8 @@ A blocked retry on the same pending ticket counts once. Durations are estimates,
 
 ## Recovery
 
-- **Desktop guard misses a switch.** Check the guard menu with the app in front. “Window only” means the selected tab is hidden. The guard cannot block all switches in that case. Use a [supported terminal integration](#conversations-inside-a-running-tool) or Chromium where appropriate. If a control is caught incorrectly, pause or quit the guard.
+- **Desktop guard misses a switch.** Check the guard menu with the app in front. “Window only” means the selected tab is hidden. The guard cannot block all switches in that case. Use a [supported terminal integration](#conversations-inside-a-running-tool) or Chromium where appropriate.
+- **The guard won’t close.** [After a block](desktop.md#what-stays-open-after-a-block), Pause and Quit stay locked until each named app exits. To recover without closing any work, run `singleflight disable` and wait a few seconds. Restore limits with `singleflight enable`.
 - **An open terminal is missing.** Check `singleflight doctor`, the enabled applications, and `[behavior]`. Return the agent to its interactive prompt and run `singleflight status` in another terminal. If OS metadata is unavailable, use the shell integration for subsequent launches and respect any system restrictions. If `released.json` is damaged, preserve it before moving it aside. Discovery pauses while it is unreadable. Removing it lets previously released agents count again.
 - **Browser offline**. The intervention gives way to a dismissible notice. Keep the tab and draft open. Check `singleflight doctor`, the extension ID and the binary's location. Re-register the correct browser if needed, then click **Retry**. Existing leases can remain until release or expiry.
 - **Stale slot**. Inspect `singleflight status`. Use `singleflight release ID` if a browser crashed, an application detached, or a process can no longer be identified. This only changes accounting.

@@ -128,7 +128,37 @@ struct GuardResult {
 }
 
 enum GuardAction {
-    case observe, newChat, retry, submit, confirm(Date)
+    case observe, newChat, retry, submit, confirm(Date), keepCurrent(Date)
+}
+
+// A denial belongs to a running application instance. Hiding its window,
+// returning to an allowed tab or bringing a different app forward does not
+// unlock the guard. The closures retain NSRunningApplication, not just a
+// numeric PID that the OS could assign to a later launch.
+struct GuardExitPolicy {
+    private struct Hold {
+        let client: MacClient
+        let isRunning: () -> Bool
+    }
+    private var holds: [pid_t: Hold] = [:]
+
+    mutating func observe(_ result: GuardResult, isRunning: @escaping () -> Bool) {
+        guard result.decision.state == "blocked", isRunning() else { return }
+        holds[result.surface.pid] = Hold(client: result.surface.client, isRunning: isRunning)
+    }
+
+    mutating func prune(access: Bool, inactive: Set<MacClient> = []) {
+        holds = holds.filter { access && !inactive.contains($0.value.client) && $0.value.isRunning() }
+    }
+
+    var clients: Set<MacClient> { Set(holds.values.map(\.client)) }
+    var canStop: Bool { holds.isEmpty }
+    func canQuit(systemExit: Bool) -> Bool { systemExit || canStop }
+    var explanation: String? {
+        guard !canStop else { return nil }
+        let names = clients.map(\.name).sorted().joined(separator: ", ")
+        return "Quit \(names) before pausing or quitting the guard."
+    }
 }
 
 private func randomKey() -> String {
@@ -208,6 +238,14 @@ final class WindowPolicy {
         case .submit: retry = true
         case .retry: creating = attempt != nil; retry = true
         case .confirm(let when): creating = attempt != nil; retry = true; confirm = when
+        case .keepCurrent(let when):
+            // Only cancel a creation that was stopped before it reached
+            // the app. Never dismiss a blocked window or a selected tab.
+            if let r = attempt, r.result.checked == when, r.result.decision.state == "blocked",
+               records[target]?.result.decision.state == "allowed" {
+                leave(r)
+                attempt = nil
+            }
         }
 
         if case .submit = action, let r = attempt {
